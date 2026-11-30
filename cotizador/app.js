@@ -26,7 +26,7 @@
   const AJ0 = () => ({ desc: null, ap: null, m1: null, m2: null, engOn: false, eng: null, pct1: null, mens: null, modo: null, pctMens: null });
   const S = {
     cfg: null, lotes: [], lista: '', pinesPlano: null, pinesRender: null, sesion: null,
-    paso: 1, lote: null, esquema: null, descOn: false, aj: AJ0(), inicio: C.hoyISO(), vigencia: null,
+    paso: 1, lote: null, esquema: null, descOn: false, aj: AJ0(), inicio: C.hoyISO(), vigencia: null, entrega: '',
     filtro: 'todos', modo: 'color',
     cliente: '', telefono: '', correo: '', asesor: '', obs: '', pdf: null
   };
@@ -38,6 +38,9 @@
   const estado = l => l.vendida ? 'Vendida' : l.reservada ? 'Reservada' : 'Disponible';
   const ocupada = l => !!(l && (l.vendida || l.reservada));
   const chipEstado = l => l.vendida ? '<span class="chip off">Vendida</span>' : l.reservada ? '<span class="chip res">Reservada</span>' : '<span class="chip ok">Disponible</span>';
+  const entregaTxt = L => S.entrega ? C.mesAnio(S.entrega) : C.anio(L && L.entrega);
+  const entregaClave = L => S.entrega || (L && L.entrega);
+  const pctF = (v, c) => (Math.round(v / c.F * 10000) / 100) + '%';
   const tipoTxt = t => t === '2R' ? '2 recámaras' : '3 recámaras';
 
   // ---------- Datos derivados ----------
@@ -235,7 +238,7 @@
       return '<span class="pin" style="left:' + pct(x - zx, zw) + ';top:' + pct(y - zy, zh) + ';width:' + pct(r * 2, zw) + ';height:' + pct(r * 2, zh) + ';' +
         'font-size:clamp(7px,' + (r * 1.15 / zw * 100).toFixed(3) + 'vw,13px);opacity:' + s.op + ';background:' + s.fill + ';color:' + s.fg + ';border-width:1px;border-color:' + s.stroke + '">' + n + '</span>';
     }).join('');
-    return '<div class="card"><div class="card-top"><div><h2 class="h2">Ubicación de ' + esc(L.lote) + '</h2><p class="sub2">Entrega estimada ' + esc(C.anio(L.entrega)) + '</p></div>' +
+    return '<div class="card"><div class="card-top"><div><h2 class="h2">Ubicación de ' + esc(L.lote) + '</h2><p class="sub2">Entrega estimada ' + esc(entregaTxt(L)) + '</p></div>' +
       chipEstado(L) + '</div>' +
       '<div class="zoom" style="aspect-ratio:' + (zw / zh).toFixed(4) + '">' +
       '<img src="' + IMG[S.modo] + '" alt="Detalle del sembrado" style="left:' + pct(-zx, zw) + ';top:' + pct(-zy, zh) + ';width:' + pct(W, zw) + ';height:' + pct(H, zh) + '">' +
@@ -350,7 +353,7 @@
     fila('Precio de venta', 'Lista vigente', '', '', C.mxf(c.P));
     if (c.D > 0) fila('Descuento aplicado', c.desc + '% sobre precio de venta', '', '', '−' + C.mxf(c.D));
     fila('Precio final', 'Base de cálculo del esquema', '', '', C.mxf(c.F), 'total');
-    if (c.ap > 0) fila(lblAp(c), 'Forma parte del enganche', '—', '1', C.mxf(c.ap));
+    if (c.ap > 0) fila(lblAp(c), 'Forma parte del enganche', pctF(c.ap, c), '1', C.mxf(c.ap));
     if (c.m1 > 0) fila((c.flex ? 'Resto del enganche ' : 'Primer ') + c.p1 + '%', c.m1 + ' mensualidades de ' + C.mx(c.mens1), c.p1 + '%', String(c.m1), C.mx(c.resto));
     else if (c.resto > 0) fila('Pago inicial ' + c.p1 + '%', 'Un solo pago', c.p1 + '%', '1', C.mx(c.resto));
     if (c.flex) {
@@ -368,11 +371,11 @@
   function datosPlusvalia() {
     const L = S.lote;
     const base = precioDe(L);
-    const pv = C.plusvalia(base, L.entrega, S.cfg.plusvalia, new Date());
+    const pv = C.plusvalia(base, entregaClave(L), S.cfg.plusvalia, new Date());
     const maxA = Math.max.apply(null, pv.anios.map(a => a.opt).concat([1]));
     const barras = pv.anios.map(a => ({ anio: String(a.a), et: C.mxc(a.con), h: (a.opt / maxA * 100).toFixed(1) + '%', hc: (a.con / a.opt * 100).toFixed(1) + '%' }));
     const delta = v => '+' + ((v / base - 1) * 100).toFixed(1) + '%';
-    const ent = C.anio(L.entrega) || '—';
+    const ent = entregaTxt(L) || '—';
     return {
       barras,
       proy: [
@@ -396,6 +399,7 @@
         campo('correo', 'Correo electrónico', 'email', 'correo@dominio.com') +
         campo('asesor', 'Asesor', 'text', 'Nombre del asesor') +
         '<div class="field"><label for="pp-vigencia">Vigencia de la cotización</label><div class="inp"><input id="pp-vigencia" data-campo="vigencia" type="number" inputmode="numeric" min="1" max="' + S.cfg.limites.vigenciaMax + '" step="1" value="' + dias() + '"><span class="suf">días</span></div></div>' +
+        '<div class="field"><label for="pp-entrega">Entrega estimada (opcional)</label><div class="inp"><input id="pp-entrega" data-campo="entrega" type="month" value="' + esc(S.entrega) + '" placeholder="' + esc(C.anio(S.lote && S.lote.entrega)) + '"></div></div>' +
         '<div class="field"><span class="lbl">Válida hasta</span><div class="inp" style="background:var(--sand)"><input id="pp-vence" readonly tabindex="-1" value="' + esc(C.fechaLarga(venceEl())) + '"></div></div>' +
       '</div>' +
       '<div class="field" style="margin-top:16px"><label for="pp-obs">Observaciones</label><textarea id="pp-obs" class="ta" rows="4" data-campo="obs">' + esc(S.obs) + '</textarea></div></div>';
@@ -458,8 +462,8 @@
     r('Precio final', 'Base de cálculo', C.mxf(c.F), 'fuerte');
     grupo('Enganche ' + c.p1 + '% · reserva de precio y ubicación');
     r('Enganche ' + c.p1 + '%', '', C.mxf(c.pri));
-    r(lblAp(c), '', C.mxf(c.ap));
-    r('Remanente del enganche', c.m1 > 0 ? 'Plazo complemento: ' + c.m1 + ' meses' : 'N/A', C.mxf(c.resto));
+    r(lblAp(c) + ' · ' + pctF(c.ap, c), '', C.mxf(c.ap));
+    r('Remanente del enganche · ' + pctF(c.resto, c), c.m1 > 0 ? 'Plazo complemento: ' + c.m1 + ' meses' : 'N/A', C.mxf(c.resto));
     if (c.m1 > 0) r('Mensualidad', c.m1 + ' pagos', C.mxf(c.mens1), 'mens');
     if (c.seg > 0) {
       grupo(c.flex ? 'Mensualidades fijas · ' + c.p2 + '% del precio final' : 'Segundo complemento ' + c.p2 + '% · total al ' + c.pt + '% de enganche');
@@ -484,7 +488,7 @@
       '<div class="hj-pad">' +
         '<div class="hj-kpis">' +
           '<div class="hj-kpi"><div class="k">Casa</div><div class="v">' + esc(ubic) + '</div><div class="s">' + tipoTxt(L.tipo) + '</div></div>' +
-          '<div class="hj-kpi"><div class="k">Entrega estimada</div><div class="v">' + esc(C.anio(L.entrega)) + '</div><div class="s">' + esc(p.cluster) + '</div></div>' +
+          '<div class="hj-kpi"><div class="k">Entrega estimada</div><div class="v">' + esc(entregaTxt(L)) + '</div><div class="s">' + esc(p.cluster) + '</div></div>' +
           '<div class="hj-kpi dest"><div class="k">Precio final</div><div class="v">' + C.mxf(c.F) + '</div><div class="s">' + (c.D > 0 ? 'Incluye ' + c.desc + '% de descuento' : esc(e.nombre)) + '</div></div>' +
           '<div class="hj-kpi"><div class="k">' + mensK[0] + '</div><div class="v">' + mensK[1] + '</div><div class="s">' + mensK[2] + '</div></div>' +
         '</div>' +
@@ -683,7 +687,7 @@
   }
 
   function nueva() {
-    S.lote = null; S.aj = AJ0(); S.descOn = false; S.cliente = ''; S.telefono = ''; S.correo = ''; S.vigencia = null;
+    S.lote = null; S.aj = AJ0(); S.descOn = false; S.cliente = ''; S.telefono = ''; S.correo = ''; S.vigencia = null; S.entrega = '';
     S.obs = S.cfg.observaciones || ''; S.inicio = C.hoyISO();
     irPaso(1);
   }
@@ -745,6 +749,7 @@
       case 'mens': S.aj.mens = Math.max(0, n || 0); break;
       case 'pctMens': S.aj.pctMens = n == null ? 0 : Math.max(0, Math.min(100, n)); break;
       case 'inicio': if (/^\d{4}-\d{2}-\d{2}$/.test(t)) S.inicio = t; break;
+      case 'entrega': S.entrega = /^\d{4}-\d{2}$/.test(t) ? t : ''; renderAside(); return;
       case 'vigencia':
         if (n != null && n >= 1) {
           S.vigencia = Math.min(lim.vigenciaMax || 90, Math.round(n));
