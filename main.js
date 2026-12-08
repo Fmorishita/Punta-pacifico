@@ -841,8 +841,27 @@
     form.classList.remove('is-sending');
 
     if (!ok && !sk) {
-      status.innerHTML = L(`No pudimos enviar tu solicitud. <a href="${waUrl}" target="_blank" rel="noopener">Escríbeme por WhatsApp</a> y te atiendo de inmediato.`, `We couldn't send your request. <a href="${waUrl}" target="_blank" rel="noopener">Message me on WhatsApp</a> and I'll help you right away.`);
-      status.classList.add('is-err');
+      // El correo no salió (servicio de formularios caído): el lead se manda por WhatsApp con todos sus datos.
+      const lines = [
+        L('Hola Fran, llené el formulario de la web de Punta Pacífico:', 'Hi Fran, I filled out the Punta Pacífico website form:'),
+        `${L('Nombre', 'Name')}: ${payload.Nombre}`,
+        `WhatsApp: ${payload.WhatsApp}`,
+        `Email: ${payload.email}`,
+        `${L('Recámaras', 'Bedrooms')}: ${payload.Recamaras}`,
+        `${L('Propósito', 'Purpose')}: ${payload.Proposito}`,
+        `${L('Cómo la adquiero', 'How I will buy')}: ${payload.Como_adquiere}`,
+        `${L('Plazo', 'Timeframe')}: ${payload.Plazo}`,
+        `${L('Prefiero contacto por', 'Preferred contact')}: ${payload.Canal_preferido}`
+      ];
+      if (payload.Interes_boton && payload.Interes_boton !== '—') lines.push(`${L('Interés', 'Interest')}: ${payload.Interes_boton}`);
+      if (CONFIG.campaign) lines.push(`${L('Promoción', 'Promotion')}: ${CONFIG.campaign}`);
+      const waLead = wa(lines.join('\n'));
+      track('lead_fallback_whatsapp', { origen: origin });
+      form.innerHTML = `<div class="thanks"><div class="thanks__ok">✓</div><h4>${L('Último paso', 'One last step')}, ${esc(first)}</h4>
+        <p>${L('Envíame tus datos por WhatsApp para atenderte de inmediato. Ya van escritos: solo toca <b>Enviar</b>.', 'Send me your details on WhatsApp so I can help you right away. They are already written: just tap <b>Send</b>.')}</p>
+        <a class="btn btn--wa btn--lg btn--glow" href="${esc(waLead)}" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg> ${L('Enviar mis datos por WhatsApp', 'Send my details on WhatsApp')}</a></div>`;
+      const box = form.closest('.modal__box');
+      if (box) box.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
       return;
     }
 
