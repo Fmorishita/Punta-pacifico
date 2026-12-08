@@ -7,7 +7,8 @@
   const FX = 18; // MXN por USD (aproximado) para la versión en inglés
   const CONFIG = {
     whatsapp: '526462563006',
-    waText: L('Hola Fran, vi la web de Punta Pacífico y me interesa comprar una casa', "Hi Fran, I saw the Punta Pacífico website and I'm interested in buying a home"),
+    waText: document.body.dataset.waText || L('Hola Fran, vi la web de Punta Pacífico y me interesa comprar una casa', "Hi Fran, I saw the Punta Pacífico website and I'm interested in buying a home"),
+    campaign: document.body.dataset.campaign || '',
     formEndpoint: 'https://formsubmit.co/ajax/fmejiam@sisol.com.mx',
     zoomEndpoint: '/api/zoom-meeting',
     mapsUrl: 'https://maps.app.goo.gl/8SuSAerwhwJd1gkg9'
@@ -635,7 +636,7 @@
   const leadBase = (form, subject, tipo) => {
     const ph = phoneDigits(form);
     return {
-      _subject: subject,
+      _subject: (CONFIG.campaign ? '[' + CONFIG.campaign.toUpperCase() + '] ' : '') + subject,
       _template: 'table',
       _captcha: 'false',
       _replyto: fval(form, 'email'),
@@ -644,7 +645,8 @@
       WhatsApp: phonePretty(ph),
       email: fval(form, 'email'),
       Idioma: EN ? 'Inglés (USD)' : 'Español',
-      Origen_CTA: form.dataset.origin || (form.dataset.leadForm === 'gate' ? 'material' : 'formulario')
+      Origen_CTA: form.dataset.origin || (form.dataset.leadForm === 'gate' ? 'material' : 'formulario'),
+      Campana: CONFIG.campaign || '—'
     };
   };
   const stamp = () => Object.assign({ Pagina: location.origin + location.pathname, Fecha: new Date().toLocaleString('es-MX', { timeZone: TZ }) }, utm);
@@ -891,13 +893,15 @@
     recorrido: { t: 'Book a tour', s: 'See the site, the sales office and northern Ensenada.', b: 'Book a tour' },
     'cotizar-2r': { t: 'Get a quote · 2BR model', s: 'I will send availability, current price and payment plan.', b: 'Get my quote' },
     'cotizar-3r': { t: 'Get a quote · 3BR model', s: 'I will send availability, current price and payment plan.', b: 'Get my quote' },
-    apartar: { t: 'Reserve your home', s: 'I will share the reservation amount and the homes available this week.', b: 'Reserve now' }
+    apartar: { t: 'Reserve your home', s: 'I will share the reservation amount and the homes available this week.', b: 'Reserve now' },
+    promo: { t: 'December promotion', s: 'Down payment from $200,000 MXN plus an extra 5% off. Valid through December 14.', b: 'I want the promotion' }
   } : {
     visita: { t: 'Agenda tu cita', s: 'Déjame tus datos y elige el día y la hora que te acomoden.', b: 'Agenda tu cita' },
     recorrido: { t: 'Agenda un recorrido', s: 'Conoce el terreno, el punto de venta y la zona norte de Ensenada.', b: 'Agendar recorrido' },
     'cotizar-2r': { t: 'Cotiza el prototipo 2R', s: 'Te envío disponibilidad, precio vigente y corrida de pagos.', b: 'Recibir cotización' },
     'cotizar-3r': { t: 'Cotiza el prototipo 3R', s: 'Te envío disponibilidad, precio vigente y corrida de pagos.', b: 'Recibir cotización' },
-    apartar: { t: 'Aparta tu casa', s: 'Te comparto el monto de apartado y las unidades disponibles esta semana.', b: 'Quiero apartar' }
+    apartar: { t: 'Aparta tu casa', s: 'Te comparto el monto de apartado y las unidades disponibles esta semana.', b: 'Quiero apartar' },
+    promo: { t: 'Aparta con la promo de diciembre', s: 'Enganche desde $200,000 y 5% de descuento extra. Vigente hasta el 14 de diciembre.', b: 'Quiero la promo' }
   };
   let lastFocus = null;
   const openModal = (title, sub) => {
@@ -1014,6 +1018,82 @@
       if (v > 2.2 && y > window.innerHeight * 2 && now - t0 > 25000) showPromo();
       lastY = y; lastT = now;
     }, { passive: true });
+  }
+
+  /* ---------- Promo: cuenta regresiva ---------- */
+  $$('[data-countdown]').forEach(box => {
+    const end = new Date(box.dataset.countdown).getTime();
+    const cell = k => $(`[data-cd="${k}"]`, box);
+    const pad = n => String(n).padStart(2, '0');
+    let timer = 0;
+    const tick = () => {
+      const left = end - Date.now();
+      if (!(left > 0)) {
+        clearInterval(timer);
+        box.classList.add('is-over');
+        const lab = $('.countdown__label', box);
+        if (lab) lab.textContent = L('La promoción de diciembre terminó. Pregúntale a Fran por la promoción vigente.', 'The December promotion has ended. Ask Fran about the current offer.');
+        return;
+      }
+      const s = Math.floor(left / 1000);
+      cell('d').textContent = Math.floor(s / 86400);
+      cell('h').textContent = pad(Math.floor(s / 3600) % 24);
+      cell('m').textContent = pad(Math.floor(s / 60) % 60);
+      cell('s').textContent = pad(s % 60);
+    };
+    tick();
+    timer = setInterval(tick, 1000);
+  });
+
+  /* ---------- Promo: simulador de plan de pagos (5% de descuento, sin intereses) ---------- */
+  const plan = $('[data-plan]');
+  if (plan) {
+    const DESC = 0.05;
+    const entrega = new Date(2028, 6, 1); // mediados de 2028
+    const hoy = new Date();
+    // mensualidades desde el mes siguiente al apartado hasta el mes anterior a la entrega
+    const MESES = Math.max(1, (entrega.getFullYear() - hoy.getFullYear()) * 12 + (entrega.getMonth() - hoy.getMonth()) - 1);
+    const inEng = $('[data-plan-in="eng"]', plan), inMens = $('[data-plan-in="mens"]', plan);
+    const out = k => $(`[data-plan-out="${k}"]`, plan);
+    const protos = $$('.plan__proto button', plan);
+    const $m = v => '$' + Math.round(v).toLocaleString('es-MX');
+    let precio = +protos[0].dataset.price, nombre = protos[0].dataset.name;
+    const draw = () => {
+      const lista = precio, desc = lista * DESC, final = lista - desc;
+      const eng = +inEng.value;
+      let mens = +inMens.value;
+      const maxMens = Math.floor((final - eng) / MESES / 2500) * 2500;
+      if (mens > maxMens) { mens = maxMens; inMens.value = mens; }
+      const mensTot = mens * MESES, saldo = final - eng - mensTot;
+      out('eng').textContent = $m(eng);
+      out('mens').textContent = $m(mens);
+      out('meses').textContent = L(`${MESES} mensualidades hasta la entrega`, `${MESES} monthly payments until delivery`);
+      out('lista').textContent = $m(lista);
+      out('desc').textContent = '−' + $m(desc);
+      out('final').textContent = $m(final);
+      out('eng2').textContent = $m(eng);
+      out('mensTxt').textContent = mens > 0 ? `${MESES} mensualidades de ${$m(mens)}` : 'Sin mensualidades';
+      out('mensTot').textContent = $m(mensTot);
+      out('saldoTxt').textContent = `Contra entrega (${Math.round(saldo / final * 100)}% · mediados de 2028)`;
+      out('saldo').textContent = $m(saldo);
+      out('ahorro').textContent = $m(desc);
+      const resumen = `Casa de ${nombre} · enganche ${$m(eng)} · ${MESES} mensualidades de ${$m(mens)} · contra entrega ${$m(saldo)} · precio con 5% de descuento ${$m(final)}`;
+      const cta = $('[data-plan-cta]', plan);
+      if (cta) cta.dataset.interes = 'Promo dic26 · ' + resumen;
+      const w = $('[data-plan-wa]', plan);
+      if (w) w.href = wa(`Hola Fran, vi la promoción de diciembre de Punta Pacífico y armé este plan: ${resumen}. ¿Me ayudas a apartar?`);
+    };
+    protos.forEach(b => b.addEventListener('click', () => {
+      protos.forEach(o => { const on = o === b; o.classList.toggle('is-on', on); o.setAttribute('aria-checked', String(on)); });
+      precio = +b.dataset.price; nombre = b.dataset.name;
+      draw();
+      track('promo_plan_proto', { prototipo: nombre });
+    }));
+    [inEng, inMens].forEach(i => i.addEventListener('input', draw));
+    [inEng, inMens].forEach(i => i.addEventListener('change', () => track('promo_plan_ajuste', { enganche: +inEng.value, mensualidad: +inMens.value })));
+    const w = $('[data-plan-wa]', plan);
+    if (w) w.addEventListener('click', () => track('whatsapp_click', { origen: 'promo-plan' }));
+    draw();
   }
 
   /* ---------- Carga: oculta el loader y arranca la entrada del hero ---------- */
