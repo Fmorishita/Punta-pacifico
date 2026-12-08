@@ -9,7 +9,9 @@ Landing page de una sola página para **Punta Pacífico · Oceanview Living Ense
 
 ## Conversión
 - **WhatsApp**: `+52 646 256 3006` con el mensaje *"Hola Fran, vi la web de Punta Pacífico y me interesa comprar una casa"* (botón flotante, barra móvil y CTAs por sección).
-- **Formularios** → `fmejiam@sisol.com.mx` vía [FormSubmit](https://formsubmit.co) (AJAX), con el CTA de origen y los parámetros UTM/fbclid/gclid.
+- **Formularios** → `POST /api/lead` (`api/lead.js`): manda el lead por correo con [Resend](https://resend.com), con el CTA de origen, la campaña y los parámetros UTM/fbclid/gclid.
+  - Variables en Vercel: `RESEND_API_KEY`, `LEAD_TO_EMAIL` (y opcional `LEAD_FROM`). Sin dominio verificado en Resend solo puede enviar al correo de la cuenta de Resend.
+  - **Si no está configurado o falla**, el cliente pasa a WhatsApp con todos sus datos ya escritos (nunca ve un error).
   - **"Agenda tu cita" en 2 pasos** (visita, cotizar, apartar, contacto):
     1. Nombre, WhatsApp (+52/+1) y correo. Al continuar, Fran recibe un aviso *"Nuevo contacto (paso 1 de 2)"* para no perder a quien no termine.
     2. 2 o 3 recámaras, propósito (hasta 2), cómo adquiere, plazo y canal. Si elige **visita en físico** o **videollamada**, escoge día (próximos 7 días) y hora (10–13 h y 16–18 h, hora de Ensenada).

@@ -9,7 +9,7 @@
     whatsapp: '526462563006',
     waText: document.body.dataset.waText || L('Hola Fran, vi la web de Punta Pacífico y me interesa comprar una casa', "Hi Fran, I saw the Punta Pacífico website and I'm interested in buying a home"),
     campaign: document.body.dataset.campaign || '',
-    formEndpoint: 'https://formsubmit.co/ajax/fmejiam@sisol.com.mx',
+    leadEndpoint: '/api/lead',
     zoomEndpoint: '/api/zoom-meeting',
     mapsUrl: 'https://maps.app.goo.gl/8SuSAerwhwJd1gkg9'
   };
@@ -652,11 +652,18 @@
   const stamp = () => Object.assign({ Pagina: location.origin + location.pathname, Fecha: new Date().toLocaleString('es-MX', { timeZone: TZ }) }, utm);
 
   // Punto único de envío de leads (aquí se conectará la base de datos).
+  // Envía el lead a nuestro servidor (/api/lead → correo con Resend). Si no está configurado o falla, devuelve false
+  // y el formulario manda al cliente a WhatsApp con sus datos ya escritos.
   async function sendLead(payload) {
+    const fields = {};
+    Object.keys(payload).forEach(k => { if (k[0] !== '_') fields[k] = String(payload[k]); });
     try {
-      const res = await fetch(CONFIG.formEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      const res = await fetch(CONFIG.leadEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ subject: payload._subject || '', fields }), signal: ctrl.signal });
+      clearTimeout(timer);
       const json = await res.json().catch(() => ({}));
-      return res.ok && String(json.success) !== 'false';
+      return res.ok && json.ok === true;
     } catch (err) { return false; }
   }
 
@@ -840,32 +847,36 @@
     track('lead_submit', { origen: origin, tipo: kind, canal, cita: sk || 'no', zoom: !!zoom, ok });
     form.classList.remove('is-sending');
 
+    // Mensaje de WhatsApp con todos los datos del lead (se usa cuando el correo no salió).
+    const leadLines = [
+      L('Hola Fran, llené el formulario de la web de Punta Pacífico:', 'Hi Fran, I filled out the Punta Pacífico website form:'),
+      `${L('Nombre', 'Name')}: ${payload.Nombre}`,
+      `WhatsApp: ${payload.WhatsApp}`,
+      `Email: ${payload.email}`,
+      `${L('Recámaras', 'Bedrooms')}: ${payload.Recamaras}`,
+      `${L('Propósito', 'Purpose')}: ${payload.Proposito}`,
+      `${L('Cómo la adquiero', 'How I will buy')}: ${payload.Como_adquiere}`,
+      `${L('Plazo', 'Timeframe')}: ${payload.Plazo}`,
+      `${L('Prefiero contacto por', 'Preferred contact')}: ${payload.Canal_preferido}`
+    ];
+    if (sk) leadLines.push(`${L('Cita', 'Appointment')}: ${when}${sk === 'zoom' ? ' · ' + L('videollamada', 'video call') : ' · ' + L('visita', 'visit')}`);
+    if (sk === 'zoom' && zoom) leadLines.push(`Zoom: ${zoom.join_url}`);
+    if (payload.Interes_boton && payload.Interes_boton !== '—') leadLines.push(`${L('Interés', 'Interest')}: ${payload.Interes_boton}`);
+    if (CONFIG.campaign) leadLines.push(`${L('Promoción', 'Promotion')}: ${CONFIG.campaign}`);
+    const waLead = wa(leadLines.join('\n'));
+
     if (!ok && !sk) {
-      // El correo no salió (servicio de formularios caído): el lead se manda por WhatsApp con todos sus datos.
-      const lines = [
-        L('Hola Fran, llené el formulario de la web de Punta Pacífico:', 'Hi Fran, I filled out the Punta Pacífico website form:'),
-        `${L('Nombre', 'Name')}: ${payload.Nombre}`,
-        `WhatsApp: ${payload.WhatsApp}`,
-        `Email: ${payload.email}`,
-        `${L('Recámaras', 'Bedrooms')}: ${payload.Recamaras}`,
-        `${L('Propósito', 'Purpose')}: ${payload.Proposito}`,
-        `${L('Cómo la adquiero', 'How I will buy')}: ${payload.Como_adquiere}`,
-        `${L('Plazo', 'Timeframe')}: ${payload.Plazo}`,
-        `${L('Prefiero contacto por', 'Preferred contact')}: ${payload.Canal_preferido}`
-      ];
-      if (payload.Interes_boton && payload.Interes_boton !== '—') lines.push(`${L('Interés', 'Interest')}: ${payload.Interes_boton}`);
-      if (CONFIG.campaign) lines.push(`${L('Promoción', 'Promotion')}: ${CONFIG.campaign}`);
-      const waLead = wa(lines.join('\n'));
       track('lead_fallback_whatsapp', { origen: origin });
       form.innerHTML = `<div class="thanks"><div class="thanks__ok">✓</div><h4>${L('Último paso', 'One last step')}, ${esc(first)}</h4>
-        <p>${L('Envíame tus datos por WhatsApp para atenderte de inmediato. Ya van escritos: solo toca <b>Enviar</b>.', 'Send me your details on WhatsApp so I can help you right away. They are already written: just tap <b>Send</b>.')}</p>
-        <a class="btn btn--wa btn--lg btn--glow" href="${esc(waLead)}" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg> ${L('Enviar mis datos por WhatsApp', 'Send my details on WhatsApp')}</a></div>`;
-      const box = form.closest('.modal__box');
-      if (box) box.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        <p>${L('Te llevamos a WhatsApp para enviarme tus datos y atenderte de inmediato. Ya van escritos: solo toca <b>Enviar</b>.', 'Taking you to WhatsApp to send me your details so I can help you right away. They are already written: just tap <b>Send</b>.')}</p>
+        <a class="btn btn--wa btn--lg btn--glow" href="${esc(waLead)}" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg> ${L('Enviar mis datos por WhatsApp', 'Send my details on WhatsApp')}</a></div>`;
+      const box0 = form.closest('.modal__box');
+      if (box0) box0.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      setTimeout(() => { window.location.href = waLead; }, 1400);
       return;
     }
 
-    const waConfirm = wa(sk
+    const waConfirm = !ok ? waLead : wa(sk
       ? L(`Hola Fran, soy ${name}. Agendé ${sk === 'zoom' ? 'una videollamada' : 'una visita'} desde la web para el ${when}.`, `Hi Fran, I'm ${name}. I booked ${sk === 'zoom' ? 'a video call' : 'a visit'} on the website for ${when}.`)
       : CONFIG.waText);
     let body = '';
@@ -882,8 +893,8 @@
     } else {
       body += `<p>${L('Recibí tus datos. Te contacto en breve por', 'I got your details. I will contact you shortly by')} ${esc(canal || 'WhatsApp')}.</p>`;
     }
-    body += `<a class="btn btn--wa btn--lg" href="${esc(waConfirm)}" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg> ${sk ? L('Confirmar por WhatsApp', 'Confirm on WhatsApp') : L('Adelantar por WhatsApp', 'Chat on WhatsApp now')}</a>`;
-    if (!ok) body += `<p class="form__status is-err">${L('No pudimos avisarle a Fran por correo: confírmale tu cita por WhatsApp.', 'We couldn’t notify Fran by email: please confirm your appointment on WhatsApp.')}</p>`;
+    body += `<a class="btn btn--wa btn--lg" href="${esc(waConfirm)}" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg> ${!ok ? L('Enviar mis datos por WhatsApp', 'Send my details on WhatsApp') : sk ? L('Confirmar por WhatsApp', 'Confirm on WhatsApp') : L('Adelantar por WhatsApp', 'Chat on WhatsApp now')}</a>`;
+    if (!ok) body += `<p class="form__status is-err">${L('Último paso: toca el botón verde para enviarme tus datos y confirmar tu cita por WhatsApp.', 'One last step: tap the green button to send me your details and confirm your appointment on WhatsApp.')}</p>`;
     form.innerHTML = `<div class="thanks"><div class="thanks__ok">✓</div><h4>${sk ? L('¡Listo', 'All set') : L('¡Gracias', 'Thank you')}, ${esc(first)}!</h4>${body}</div>`;
     form.dataset.done = '1';
     if (ok) confetti(form);
