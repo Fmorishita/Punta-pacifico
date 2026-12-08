@@ -8,6 +8,7 @@
  *                     Sin dominio verificado en Resend, solo se puede enviar al correo de tu cuenta de Resend.
  *   LEAD_FROM         (opcional) remitente. Por defecto "Punta Pacífico <onboarding@resend.dev>".
  *                     Con un dominio verificado: "Punta Pacífico <leads@tudominio.com>".
+ *   SUPABASE_URL / SUPABASE_ANON_KEY  (opcional) guarda cada lead en la tabla public.pp_leads (solo insertar, RLS).
  *   ALLOWED_ORIGINS   (opcional) dominios extra separados por coma.
  *
  * Si no está configurado responde 503 y la web manda al cliente a WhatsApp con sus datos.
@@ -58,8 +59,10 @@ module.exports = async (req, res) => {
     return res.status(405).json({ error: 'method_not_allowed' });
   }
   if (!allowedOrigin(req)) return res.status(403).json({ error: 'forbidden' });
-  const { RESEND_API_KEY, LEAD_TO_EMAIL } = process.env;
-  if (!RESEND_API_KEY || !LEAD_TO_EMAIL) return res.status(503).json({ error: 'not_configured' });
+  const { RESEND_API_KEY, LEAD_TO_EMAIL, SUPABASE_URL, SUPABASE_ANON_KEY } = process.env;
+  const mailOn = !!(RESEND_API_KEY && LEAD_TO_EMAIL);
+  const dbOn = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+  if (!mailOn && !dbOn) return res.status(503).json({ error: 'not_configured' });
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
@@ -84,33 +87,63 @@ module.exports = async (req, res) => {
   if (rateLimited(ip)) return res.status(429).json({ error: 'too_many_requests' });
 
   const subject = oneLine(body.subject, 140) || `Punta Pacífico · Nuevo lead · ${nombre}`;
-  const to = String(LEAD_TO_EMAIL).split(',').map(s => s.trim()).filter(emailOk).slice(0, 5);
-  if (!to.length) return res.status(503).json({ error: 'not_configured' });
+  const to = String(LEAD_TO_EMAIL || '').split(',').map(s => s.trim()).filter(emailOk).slice(0, 5);
+  if (!to.length && !dbOn) return res.status(503).json({ error: 'not_configured' });
 
   const rows = fields.map(([k, v]) => `<tr><td style="padding:8px 12px;background:#f3efe7;font-weight:600;white-space:nowrap;vertical-align:top;border:1px solid #e6e1d8">${esc(k.replace(/_/g, ' '))}</td><td style="padding:8px 12px;border:1px solid #e6e1d8">${esc(v).replace(/\n/g, '<br>')}</td></tr>`).join('');
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#18262F;max-width:640px"><h2 style="margin:0 0 12px;font-weight:600">${esc(subject)}</h2><table style="border-collapse:collapse;width:100%;font-size:14px">${rows}</table><p style="color:#56636B;font-size:12px;margin-top:14px">Enviado desde el formulario de puntapacifico.vercel.app. Responde a este correo para escribirle al cliente.</p></div>`;
   const text = fields.map(([k, v]) => `${k}: ${v}`).join('\n');
 
-  try {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: process.env.LEAD_FROM || 'Punta Pacífico <onboarding@resend.dev>',
-        to,
-        subject,
-        html,
-        text,
-        reply_to: correo
-      })
-    });
-    if (!r.ok) {
-      console.error('resend_failed', r.status, (await r.text()).slice(0, 300));
-      return res.status(502).json({ error: 'send_failed' });
+  const sendMail = async () => {
+    if (!mailOn || !to.length) return false;
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: process.env.LEAD_FROM || 'Punta Pacífico <onboarding@resend.dev>',
+          to,
+          subject,
+          html,
+          text,
+          reply_to: correo
+        })
+      });
+      if (!r.ok) console.error('resend_failed', r.status, (await r.text()).slice(0, 300));
+      return r.ok;
+    } catch (err) {
+      console.error('resend_exception', err && err.message);
+      return false;
     }
-    return res.status(200).json({ ok: true });
-  } catch (err) {
-    console.error('resend_exception', err && err.message);
-    return res.status(502).json({ error: 'send_failed' });
-  }
+  };
+
+  const saveDb = async () => {
+    if (!dbOn) return false;
+    try {
+      const datos = {};
+      fields.forEach(([k, v]) => { datos[k] = v; });
+      const r = await fetch(String(SUPABASE_URL).replace(/\/+$/, '') + '/rest/v1/pp_leads', {
+        method: 'POST',
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({
+          nombre,
+          whatsapp: oneLine(get('WhatsApp'), 40),
+          email: correo,
+          campana: oneLine(get('Campana') === '—' ? '' : get('Campana'), 40),
+          paso: /paso 1 de 2/i.test(subject) ? 1 : 2,
+          asunto: subject,
+          datos
+        })
+      });
+      if (!r.ok) console.error('supabase_failed', r.status, (await r.text()).slice(0, 300));
+      return r.ok;
+    } catch (err) {
+      console.error('supabase_exception', err && err.message);
+      return false;
+    }
+  };
+
+  const [mailOk, dbOk] = await Promise.all([sendMail(), saveDb()]);
+  if (mailOk || dbOk) return res.status(200).json({ ok: true });
+  return res.status(502).json({ error: 'send_failed' });
 };

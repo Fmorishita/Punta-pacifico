@@ -48,8 +48,8 @@ Réplica del "Cotizador Punta Pacífico · Clúster 1" en `https://puntapacifico
   - `COTIZADOR_VENDIDAS`: precios de las vendidas, p. ej. `{"9":1234567,"10":2345678.5}`. Al vender una casa: márcala `vendida` en el inventario y agrega su precio aquí.
 - Planos, fuentes y librerías del PDF (html2canvas 1.4.1, jsPDF 2.5.1, licencia MIT) están en `assets/cotizador/`. Si cambias una imagen, cámbiale el nombre: `/assets` se guarda en caché 30 días.
 
-## Base de datos (pendiente)
-Todos los envíos pasan por `sendLead(payload)` en `main.js`: ahí se conectará Supabase para guardar los leads además del correo.
+## Base de datos (Supabase)
+`/api/lead` guarda cada lead en la tabla `public.pp_leads` (proyecto Supabase de Legacy Capital) además de mandar el correo. RLS: el público solo puede insertar; los leads se ven en el panel de Supabase → Table Editor. Variables en Vercel: `SUPABASE_URL` y `SUPABASE_ANON_KEY` (llave pública). Si el correo o la base fallan, el otro canal sigue funcionando.
 
 ## Estructura
 ```
