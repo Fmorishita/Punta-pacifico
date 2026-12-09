@@ -23,7 +23,7 @@
     <p>Inicia sesión para continuar.</p>
     <form id="form-acceso" autocomplete="on">
       <div class="field"><label for="ac-email">Correo</label><div class="inp"><input id="ac-email" type="email" autocomplete="username" required></div></div>
-      <div class="field"><label for="ac-pass">Contraseña</label><div class="inp"><input id="ac-pass" type="password" autocomplete="current-password" required></div></div>
+      <div class="field"><label for="ac-pass">Contraseña</label><div class="inp"><input id="ac-pass" type="password" autocomplete="current-password" required><button type="button" class="ojo" id="ac-ojo" aria-label="Mostrar contraseña" aria-pressed="false" title="Mostrar contraseña"><svg class="ojo-ab" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ojo-ce" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a18.5 18.5 0 0 1 5.1-5.9M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M2 2l20 20"/></svg></button></div></div>
       <p class="err" id="ac-err" role="alert" hidden></p>
       <button type="submit" class="btn btn-primary" id="ac-btn">Entrar</button>
     </form>

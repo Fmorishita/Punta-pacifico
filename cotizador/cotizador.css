@@ -63,6 +63,12 @@ button { cursor: pointer; }
 .inp .pre, .inp .suf { flex: none; padding: 0 0 0 12px; color: var(--muted); font-size: 14px; }
 .inp .suf { padding: 0 12px 0 0; }
 .inp .pre + input { padding-left: 6px; }
+.inp .ojo { flex: none; display: grid; place-items: center; width: 44px; height: 100%; padding: 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.inp .ojo:hover { color: var(--navy); }
+.inp .ojo:focus-visible { outline: 2px solid var(--ocean); outline-offset: -3px; }
+.inp .ojo .ojo-ce { display: none; }
+.inp .ojo[aria-pressed="true"] .ojo-ab { display: none; }
+.inp .ojo[aria-pressed="true"] .ojo-ce { display: block; }
 textarea.ta { width: 100%; min-height: 96px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); resize: vertical; line-height: 1.5; font-size: 14px; }
 textarea.ta:focus { border-color: var(--ocean); box-shadow: 0 0 0 3px rgba(46, 109, 142, .14); }
 
