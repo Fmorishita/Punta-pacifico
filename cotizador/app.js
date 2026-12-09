@@ -69,9 +69,20 @@
     const err = $('ac-err');
     err.hidden = !msg;
     err.textContent = msg || '';
+    verPass(false);
     const b = $('ac-btn');
     b.disabled = false; b.textContent = 'Entrar';
     setTimeout(() => ($('ac-email').value ? $('ac-pass') : $('ac-email')).focus(), 50);
+  }
+
+  /** Muestra u oculta lo que se escribe en la contraseña (botón del ojo). */
+  function verPass(ver) {
+    const i = $('ac-pass'), b = $('ac-ojo');
+    if (!i || !b) return;
+    i.type = ver ? 'text' : 'password';
+    b.setAttribute('aria-pressed', ver ? 'true' : 'false');
+    b.setAttribute('aria-label', ver ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    b.title = ver ? 'Ocultar contraseña' : 'Mostrar contraseña';
   }
 
   function abrirCotizador(j, token) {
@@ -83,6 +94,7 @@
     $('top').hidden = false;
     $('pagina').hidden = false;
     $('ac-pass').value = '';
+    verPass(false);
     render();
     programarCierre();
   }
@@ -723,6 +735,13 @@
   });
 
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && S.pdf) cerrarDialogo(); });
+
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest && ev.target.closest('#ac-ojo');
+    if (!b) return;
+    verPass($('ac-pass').type === 'password');
+    $('ac-pass').focus();
+  });
 
   document.addEventListener('submit', ev => {
     if (ev.target.id !== 'form-acceso') return;
