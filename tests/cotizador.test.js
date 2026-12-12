@@ -142,8 +142,8 @@ caso('fechas sin desbordar: 31 oct + 1 mes = 30 nov', () => {
 console.log('Inventario');
 caso('55 lotes, vendidas/reservadas del mapa y precios de la lista oficial (29 jun 26)', () => {
   assert.strictEqual(inv.lotes.length, 55);
-  assert.deepStrictEqual(inv.lotes.filter(l => l.vendida).map(l => l.num), [10, 12, 15, 27, 28, 32, 33, 34, 35]);
-  assert.deepStrictEqual(inv.lotes.filter(l => l.reservada).map(l => l.num), [1, 11, 40, 41]);
+  assert.deepStrictEqual(inv.lotes.filter(l => l.vendida).map(l => l.num), [10, 12, 15, 19, 27, 28, 32, 33, 34, 35]);
+  assert.deepStrictEqual(inv.lotes.filter(l => l.reservada).map(l => l.num), [1, 11, 40, 41, 42]);
   assert.strictEqual(lote(9).vendida, false);
   assert.ok(inv.lotes.filter(l => !l.vendida).every(l => l.precio > 0));
   assert.deepStrictEqual(inv.lotes.filter(l => l.precio == null).map(l => l.num), [28, 32, 34]);

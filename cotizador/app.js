@@ -21,7 +21,7 @@
   const LIBS = ['/assets/cotizador/vendor/html2canvas-1.4.1.min.js', '/assets/cotizador/vendor/jspdf-2.5.1.umd.min.js'];
   const W = 1224, H = 792; // marco de coordenadas de los pines
   const TOKEN_KEY = 'pp-cotizador-sesion';
-  const COL = { '2R': ['#c9a96e', '#8f7440', '#2b2110'], '3R': ['#2e6d8e', '#1d4c66', '#ffffff'], vend: ['#d3d0cb', '#a9a49c', '#5f5a53'], res: ['#f2c14e', '#c9962a', '#3d2c05'], sel: ['#d8693f', '#a94a26', '#ffffff'] };
+  const COL = { '2R': ['#c9a96e', '#8f7440', '#2b2110'], '3R': ['#2e6d8e', '#1d4c66', '#ffffff'], vend: ['#d64541', '#a8302d', '#ffffff'], res: ['#f2c14e', '#c9962a', '#3d2c05'], sel: ['#d8693f', '#a94a26', '#ffffff'] };
 
   const AJ0 = () => ({ desc: null, ap: null, m1: null, m2: null, engOn: false, eng: null, pct1: null, mens: null, modo: null, pctMens: null });
   const S = {

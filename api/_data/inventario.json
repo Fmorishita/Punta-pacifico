@@ -227,7 +227,7 @@
    "tipo": "3R",
    "m2": 183.2,
    "precio": 4352900,
-   "vendida": false,
+   "vendida": true,
    "entrega": "2028-10",
    "reservada": false
   },
@@ -505,7 +505,7 @@
    "precio": 4570545,
    "vendida": false,
    "entrega": "2028-12",
-   "reservada": false
+   "reservada": true
   },
   {
    "num": 43,
