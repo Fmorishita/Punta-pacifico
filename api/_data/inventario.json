@@ -109,7 +109,7 @@
    "precio": 3982780,
    "vendida": false,
    "entrega": "2028-08",
-   "reservada": false
+   "reservada": true
   },
   {
    "num": 10,
@@ -131,9 +131,9 @@
    "tipo": "3R",
    "m2": 330.38,
    "precio": 4847680,
-   "vendida": false,
+   "vendida": true,
    "entrega": "2028-10",
-   "reservada": true
+   "reservada": false
   },
   {
    "num": 12,
@@ -179,9 +179,9 @@
    "tipo": "2R",
    "m2": 183.34,
    "precio": 3982780,
-   "vendida": true,
+   "vendida": false,
    "entrega": "2028-11",
-   "reservada": false
+   "reservada": true
   },
   {
    "num": 16,
@@ -491,9 +491,9 @@
    "tipo": "3R",
    "m2": 226.03,
    "precio": 4664415,
-   "vendida": false,
+   "vendida": true,
    "entrega": "2028-12",
-   "reservada": true
+   "reservada": false
   },
   {
    "num": 42,
