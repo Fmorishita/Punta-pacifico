@@ -146,7 +146,7 @@
   }
 
   /** Calendario de pagos: [{k, d, v, acum}] a partir de la fecha de apartado. */
-  function calendario(c, inicio) {
+  function calendario(c, inicio, entrega) {
     if (!c) return [];
     const base = inicio instanceof Date ? inicio : fechaISO(inicio);
     const out = [];
@@ -160,8 +160,10 @@
     }
     if (c.flex) {
       for (let i = 1; i <= c.m2; i++) fila('Mensualidad ' + i + '/' + c.m2, masMeses(base, c.m1 + i), c.mens2);
-      // Sin fecha de entrega confirmada: el saldo se marca "A la entrega" (d = null).
-      if (c.esc > 0.005) fila('Contra entrega ' + c.pe + '%', null, c.esc);
+      // Si el asesor indicó una entrega personalizada, fecha el saldo con ese mes.
+      // Si no indicó fecha, conserva la leyenda "A la entrega".
+      const fechaSaldo = entrega ? fechaEntrega(inicio, entrega) : null;
+      if (c.esc > 0.005) fila('Contra entrega ' + c.pe + '%', fechaSaldo, c.esc);
       return out;
     }
     if (c.m2 > 0) {
