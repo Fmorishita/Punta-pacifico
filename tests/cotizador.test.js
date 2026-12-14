@@ -110,6 +110,11 @@ caso('LT031 · $200k + resto del 10% en 3 meses + 20 × $15,000 + contra entrega
   assert.strictEqual(cal[24].k.startsWith('Contra entrega'), true);
   assert.strictEqual(C.fecha(cal[24].d), 'A la entrega');
 });
+caso('fecha personalizada de entrega se refleja en el saldo contra entrega', () => {
+  const c = C.calcular(4352900, E('flex'), { inicio: '2026-11-25', maxMeses: MAX, m2: 20 });
+  const cal = C.calendario(c, '2026-11-25', '2029-06');
+  assert.strictEqual(C.fecha(cal[cal.length - 1].d), '25 jun 29');
+});
 caso('sin número de mensualidades usa el máximo; más del máximo se topa', () => {
   const c = C.calcular(4352900, E('flex'), { inicio: '2026-11-25', maxMeses: MAX });
   assert.strictEqual(c.m2, 24);

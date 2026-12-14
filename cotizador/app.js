@@ -23,7 +23,7 @@
   const TOKEN_KEY = 'pp-cotizador-sesion';
   const COL = { '2R': ['#3f9a78', '#2a6e55', '#ffffff'], '3R': ['#2e6d8e', '#1d4c66', '#ffffff'], vend: ['#d64541', '#a8302d', '#ffffff'], res: ['#f2c14e', '#c9962a', '#3d2c05'], sel: ['#d8693f', '#a94a26', '#ffffff'] };
 
-  const AJ0 = () => ({ desc: null, precio: null, ap: null, m1: null, m2: null, engOn: false, eng: null, pct1: null, mens: null, modo: null, pctMens: null });
+  const AJ0 = () => ({ desc: null, precio: null, recamaras: null, ap: null, m1: null, m2: null, engOn: false, eng: null, pct1: null, mens: null, modo: null, pctMens: null });
   const S = {
     cfg: null, lotes: [], lista: '', pinesPlano: null, pinesRender: null, sesion: null,
     paso: 1, lote: null, esquema: null, descOn: false, aj: AJ0(), inicio: C.hoyISO(), vigencia: null, entrega: '',
@@ -42,6 +42,7 @@
   const entregaClave = L => S.entrega || (L && L.entrega);
   const pctF = (v, c) => (Math.round(v / c.F * 10000) / 100) + '%';
   const tipoTxt = t => t === '2R' ? '2 recámaras' : '3 recámaras';
+  const tipoCotizacion = () => esq() && esq().tipo === 'flexible' && S.aj.recamaras ? S.aj.recamaras : (S.lote && S.lote.tipo);
 
   // ---------- Datos derivados ----------
   const esq = () => S.cfg ? (S.cfg.esquemas.lista.find(e => e.id === S.esquema) || S.cfg.esquemas.lista[0]) : null;
@@ -173,7 +174,7 @@
     if (!L) {
       h += '<div class="res-t"><b>Sin lote</b></div></div><div class="res-vacio">Elige una casa en el plano o en la lista para empezar.</div></div>';
     } else {
-      h += '<div class="res-t"><b>' + esc(L.lote) + '</b><span>' + tipoTxt(L.tipo) + ' · ' + L.m2.toFixed(2) + ' m²</span></div></div>';
+      h += '<div class="res-t"><b>' + esc(L.lote) + '</b><span>' + tipoTxt(tipoCotizacion()) + ' · ' + L.m2.toFixed(2) + ' m²</span></div></div>';
       if (c) {
         h += '<div class="res-precio"><div class="k">Precio final · ' + esc(e.nombre) + '</div><div class="v">' + C.mx(c.F) + '</div>' +
           (c.D > 0 ? '<div class="t">' + C.mx(c.P) + '</div>' : '') + '</div>';
@@ -292,7 +293,7 @@
       let t = '<b>Enganche ' + c.p1 + '%:</b> ' + C.mx(c.pri) + ' (primer pago ' + C.mx(c.ap) + (c.m1 ? ' + ' + c.m1 + ' × ' + C.mx(c.mens1) : '') + '). ';
       t += c.m2 > 0 ? '<b>' + c.m2 + ' mensualidades</b> de ' + C.mx(c.mens2) + ' = ' + C.mx(c.seg) + ' (' + c.p2 + '%). ' : 'Sin mensualidades. ';
       t += '<b>Contra entrega:</b> ' + C.mx(c.esc) + ' (' + c.pe + '%).';
-      const cal = C.calendario(c, S.inicio);
+      const cal = C.calendario(c, S.inicio, S.entrega);
       const ult = c.m2 > 0 ? cal[cal.length - 2] : null;
       t += '<br><span class="muted">Máximo ' + c.maxN + ' mensualidades' + (ult ? ' · última: ' + C.fecha(ult.d) : '') + '.</span>';
       if (c.excedido) t += ' <b style="color:var(--warn)">Se ajustó al máximo de ' + c.maxN + ' meses.</b>';
@@ -330,6 +331,8 @@
     let f = sw('desc', S.descOn, 'Descuento', S.descOn ? 'Aplicado' : 'Sin descuento');
     if (S.descOn) f += campo('desc', 'Descuento aplicado', num + ' min="0" max="' + L.descuentoMax + '" step="0.5"', '', '%', x.desc);
     if (e.tipo === 'flexible') {
+      const recamaras = S.aj.recamaras || (S.lote && S.lote.tipo) || '3R';
+      f += '<div class="field"><label for="pp-recamaras">Número de recámaras</label><div class="inp"><select id="pp-recamaras" data-campo="recamaras"><option value="2R"' + (recamaras === '2R' ? ' selected' : '') + '>2 recámaras</option><option value="3R"' + (recamaras === '3R' ? ' selected' : '') + '>3 recámaras</option></select></div></div>';
       f += campo('precio', 'Precio de venta personalizado', num + ' min="1" step="1000"', '$', '', S.aj.precio != null ? S.aj.precio : (S.lote ? S.lote.precio : ''));
       f += campo('ap', 'Primer pago enganche', num + ' min="0" step="1000"', '$', '', x.ap);
       f += campo('pct1', 'Enganche total', num + ' min="0" max="100" step="0.5"', '', '% del precio', x.pct1);
@@ -425,7 +428,7 @@
       '</tbody></table></div></div>';
 
     if (S.cfg.mostrarCalendario !== false) {
-      const cal = C.calendario(c, S.inicio);
+      const cal = C.calendario(c, S.inicio, S.entrega);
       h += '<div class="card"><div class="card-top"><h2 class="h2">Calendario</h2><span class="chip">' + cal.length + ' pagos</span></div>' +
         '<div class="scroll"><table class="tabla"><thead><tr><th>#</th><th>Fecha</th><th>Concepto</th><th class="r">Pago</th><th class="r">Acumulado</th></tr></thead><tbody>' +
         cal.map((r, i) => '<tr><td class="muted">' + String(i + 1).padStart(2, '0') + '</td><td>' + C.fecha(r.d) + '</td><td>' + esc(r.k) + '</td><td class="r">' + C.mx(r.v) + '</td><td class="r muted">' + C.mx(r.acum) + '</td></tr>').join('') +
@@ -500,14 +503,14 @@
         '<div class="der"><div class="t">Cotización</div><dl><dt>Folio</dt><dd>' + esc(folio) + '</dd><dt>Fecha</dt><dd>' + fechaH + '</dd><dt>Válida hasta</dt><dd>' + vence + '</dd></dl></div></div>' +
       '<div class="hj-pad">' +
         '<div class="hj-kpis">' +
-          '<div class="hj-kpi"><div class="k">Casa</div><div class="v">' + esc(ubic) + '</div><div class="s">' + tipoTxt(L.tipo) + '</div></div>' +
+          '<div class="hj-kpi"><div class="k">Casa</div><div class="v">' + esc(ubic) + '</div><div class="s">' + tipoTxt(tipoCotizacion()) + '</div></div>' +
           '<div class="hj-kpi"><div class="k">Entrega estimada</div><div class="v">' + esc(entregaTxt(L)) + '</div><div class="s">' + esc(p.cluster) + '</div></div>' +
           '<div class="hj-kpi dest"><div class="k">Precio final</div><div class="v">' + C.mxf(c.F) + '</div><div class="s">' + (c.D > 0 ? 'Incluye ' + c.desc + '% de descuento' : esc(e.nombre)) + '</div></div>' +
           '<div class="hj-kpi"><div class="k">' + mensK[0] + '</div><div class="v">' + mensK[1] + '</div><div class="s">' + mensK[2] + '</div></div>' +
         '</div>' +
         '<div class="hj-2 hj-sec">' +
           '<div><div class="hj-tit">Prospecto</div>' + kv([['Nombre', '<b>' + vacio(S.cliente) + '</b>'], ['Teléfono', vacio(S.telefono)], ['Correo', vacio(S.correo)], ['Asesor', vacio(S.asesor)]]) + '</div>' +
-          '<div><div class="hj-tit">Propiedad</div>' + kv([['Lote / ubicación', '<b>' + esc(ubic) + '</b> · ' + L.tipo], ['Terreno', L.m2.toFixed(2) + ' m²'], ['Construcción', m2(sup.construccion)], ['Roof garden', m2(sup.roof)], ['Superficie disfrutable', m2(sup.disfrutable)]]) + '</div>' +
+          '<div><div class="hj-tit">Propiedad</div>' + kv([['Lote / ubicación', '<b>' + esc(ubic) + '</b> · ' + tipoTxt(tipoCotizacion())], ['Terreno', L.m2.toFixed(2) + ' m²'], ['Construcción', m2(sup.construccion)], ['Roof garden', m2(sup.roof)], ['Superficie disfrutable', m2(sup.disfrutable)]]) + '</div>' +
         '</div>' +
         '<div class="hj-2 hj-sec" style="grid-template-columns:1.45fr 1fr">' +
           '<div><div class="hj-tit">Propuesta económica · ' + esc(e.nombre) + '</div>' + barra + '<table class="hj-plan"><tbody>' + filas.join('') + '</tbody></table></div>' +
@@ -520,14 +523,14 @@
         '<div class="hj-topo"><div class="marco" style="aspect-ratio:' + (tw / th).toFixed(4) + '">' +
           '<img src="' + IMG.color + '" alt="" style="left:' + pct(-tx, tw) + ';top:' + pct(-ty, th) + ';width:' + pct(W, tw) + '">' +
           '<span class="aro" style="left:' + pinL + ';top:' + pinT + '"></span><span class="nro" style="left:' + pinL + ';top:' + pinT + '">' + L.num + '</span></div>' +
-          '<div class="pie-l">Lote ' + L.num + ' · ' + tipoTxt(L.tipo) + ' · ' + L.m2.toFixed(2) + ' m²</div></div>' +
+          '<div class="pie-l">Lote ' + L.num + ' · ' + tipoTxt(tipoCotizacion()) + ' · ' + L.m2.toFixed(2) + ' m²</div></div>' +
         '<div class="hj-firma"><div class="n">' + esc(S.cliente.trim()) + '</div><div class="r">Prospecto</div></div>' +
       '</div></div>' +
       '<div class="hj-pie"><div class="lema">' + esc(p.nombre + ' · ' + p.lema) + '</div><div class="leg">' +
         (leg.length ? '<span class="vend">' + esc(leg.join('. ')) + '.</span><br>' : '') + esc(texto('legalHoja1')) + ' Vigencia ' + dias() + ' días naturales.</div></div>' +
       '</div></div>';
 
-    const cal = C.calendario(c, S.inicio).map((x, i) => Object.assign({ i }, x));
+    const cal = C.calendario(c, S.inicio, S.entrega).map((x, i) => Object.assign({ i }, x));
     const mitad = Math.ceil(cal.length / 2);
     const col = list => '<div class="g"><span class="th">#</span><span class="th">Fecha</span><span class="th">Concepto</span><span class="th r">Pago</span>' +
       list.map(x => {
@@ -759,6 +762,7 @@
     switch (id) {
       case 'desc': S.aj.desc = n == null ? 0 : Math.max(0, Math.min(lim.descuentoMax, n)); break;
       case 'precio': S.aj.precio = n == null ? null : Math.max(1, n); break;
+      case 'recamaras': S.aj.recamaras = t === '2R' ? '2R' : '3R'; renderAside(); return;
       case 'ap': S.aj.ap = Math.max(0, n || 0); break;
       case 'eng': S.aj.eng = n == null ? 0 : Math.max(0, n); break;
       case 'm1': S.aj.m1 = Math.max(1, Math.min(lim.plazoMax, Math.round(n) || 1)); break;
@@ -787,7 +791,7 @@
   });
   document.addEventListener('change', ev => {
     const id = ev.target.dataset && ev.target.dataset.campo;
-    if (id && ['desc', 'precio', 'ap', 'eng', 'm1', 'm2', 'inicio', 'pct1', 'mens', 'pctMens', 'vigencia'].includes(id)) render();
+    if (id && ['desc', 'precio', 'recamaras', 'ap', 'eng', 'm1', 'm2', 'inicio', 'pct1', 'mens', 'pctMens', 'vigencia'].includes(id)) render();
   });
 
   window.addEventListener('beforeprint', () => {
