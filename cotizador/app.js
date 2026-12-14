@@ -292,7 +292,7 @@
       let t = '<b>Enganche ' + c.p1 + '%:</b> ' + C.mx(c.pri) + ' (primer pago ' + C.mx(c.ap) + (c.m1 ? ' + ' + c.m1 + ' × ' + C.mx(c.mens1) : '') + '). ';
       t += c.m2 > 0 ? '<b>' + c.m2 + ' mensualidades</b> de ' + C.mx(c.mens2) + ' = ' + C.mx(c.seg) + ' (' + c.p2 + '%). ' : 'Sin mensualidades. ';
       t += '<b>Contra entrega:</b> ' + C.mx(c.esc) + ' (' + c.pe + '%).';
-      const cal = C.calendario(c, S.inicio);
+      const cal = C.calendario(c, S.inicio, S.entrega);
       const ult = c.m2 > 0 ? cal[cal.length - 2] : null;
       t += '<br><span class="muted">Máximo ' + c.maxN + ' mensualidades' + (ult ? ' · última: ' + C.fecha(ult.d) : '') + '.</span>';
       if (c.excedido) t += ' <b style="color:var(--warn)">Se ajustó al máximo de ' + c.maxN + ' meses.</b>';
@@ -425,7 +425,7 @@
       '</tbody></table></div></div>';
 
     if (S.cfg.mostrarCalendario !== false) {
-      const cal = C.calendario(c, S.inicio);
+      const cal = C.calendario(c, S.inicio, S.entrega);
       h += '<div class="card"><div class="card-top"><h2 class="h2">Calendario</h2><span class="chip">' + cal.length + ' pagos</span></div>' +
         '<div class="scroll"><table class="tabla"><thead><tr><th>#</th><th>Fecha</th><th>Concepto</th><th class="r">Pago</th><th class="r">Acumulado</th></tr></thead><tbody>' +
         cal.map((r, i) => '<tr><td class="muted">' + String(i + 1).padStart(2, '0') + '</td><td>' + C.fecha(r.d) + '</td><td>' + esc(r.k) + '</td><td class="r">' + C.mx(r.v) + '</td><td class="r muted">' + C.mx(r.acum) + '</td></tr>').join('') +
@@ -527,7 +527,7 @@
         (leg.length ? '<span class="vend">' + esc(leg.join('. ')) + '.</span><br>' : '') + esc(texto('legalHoja1')) + ' Vigencia ' + dias() + ' días naturales.</div></div>' +
       '</div></div>';
 
-    const cal = C.calendario(c, S.inicio).map((x, i) => Object.assign({ i }, x));
+    const cal = C.calendario(c, S.inicio, S.entrega).map((x, i) => Object.assign({ i }, x));
     const mitad = Math.ceil(cal.length / 2);
     const col = list => '<div class="g"><span class="th">#</span><span class="th">Fecha</span><span class="th">Concepto</span><span class="th r">Pago</span>' +
       list.map(x => {
