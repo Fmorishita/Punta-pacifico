@@ -363,7 +363,7 @@
   function tramos(c, e) {
     const t = [];
     const fila = (k, sub, p, pagos, v, cls) => t.push({ k, sub, p, pagos, v, cls });
-    fila('Precio de venta', 'Lista vigente', '', '', C.mxf(c.P));
+    fila('Precio de venta', c.flex && S.aj.precio != null ? 'Precio personalizado' : 'Lista vigente', '', '', C.mxf(c.P));
     if (c.D > 0) fila('Descuento aplicado', c.desc + '% sobre precio de venta', '', '', '−' + C.mxf(c.D));
     fila('Precio final', 'Base de cálculo del esquema', '', '', C.mxf(c.F), 'total');
     if (c.ap > 0) fila(lblAp(c), 'Forma parte del enganche', pctF(c.ap, c), '1', C.mxf(c.ap));
@@ -392,7 +392,7 @@
     return {
       barras,
       proy: [
-        { k: 'Hoy · ' + pv.y0, v: C.mx(base), d: 'Precio de lista', base: true },
+        { k: 'Hoy · ' + pv.y0, v: C.mx(base), d: S.aj.precio != null && esq().tipo === 'flexible' ? 'Precio personalizado' : 'Precio de lista', base: true },
         { k: 'Entrega ' + ent + ' · conservador', v: C.mx(pv.entCon), d: delta(pv.entCon) },
         { k: 'Entrega ' + ent + ' · optimista', v: C.mx(pv.entOpt), d: delta(pv.entOpt) },
         { k: '+5 años · ' + (pv.y0 + 5) + ' · optimista', v: C.mx(pv.cinco), d: delta(pv.cinco) }
@@ -470,7 +470,7 @@
     const filas = [];
     const r = (k, d, v, cls) => filas.push('<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + k + '</td><td>' + (d || '') + '</td><td>' + v + '</td></tr>');
     const grupo = t => filas.push('<tr class="grupo"><td colspan="3">' + t + '</td></tr>');
-    r('Precio de venta', 'Lista vigente', C.mxf(c.P));
+    r('Precio de venta', c.flex && S.aj.precio != null ? 'Precio personalizado' : 'Lista vigente', C.mxf(c.P));
     if (c.D > 0) { r('Descuento aplicado', c.desc + '%', '−' + C.mxf(c.D)); }
     r('Precio final', 'Base de cálculo', C.mxf(c.F), 'fuerte');
     grupo('Enganche ' + c.p1 + '% · reserva de precio y ubicación');
