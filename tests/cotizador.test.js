@@ -139,6 +139,22 @@ caso('fechas sin desbordar: 31 oct + 1 mes = 30 nov', () => {
   assert.strictEqual(C.fecha(C.masMeses(C.fechaISO('2026-10-31'), 4)), '28 feb 27');
 });
 
+caso('precio personalizado en esquema flexible: $4.5M como nueva base', () => {
+  const c = C.calcular(4500000, E('flex'), {
+    inicio: '2026-12-14', maxMeses: MAX, ap: 100000, pct1: 10,
+    m1: 10, mens: 10000, m2: 10, modo: 'monto'
+  });
+  assert.strictEqual(c.P, 4500000);
+  assert.strictEqual(c.F, 4500000);
+  assert.strictEqual(c.pri, 450000);
+  assert.strictEqual(c.ap + c.resto + c.seg + c.esc, c.F);
+});
+caso('el esquema estándar conserva el precio recibido aunque exista ajuste precio', () => {
+  const precioLista = lote(31).precio;
+  const c = C.calcular(precioLista, E('e50'), { precio: 4500000 });
+  assert.strictEqual(c.P, precioLista);
+});
+
 console.log('Inventario');
 caso('55 lotes, vendidas/reservadas del mapa y precios de la lista oficial (29 jun 26)', () => {
   assert.strictEqual(inv.lotes.length, 55);
