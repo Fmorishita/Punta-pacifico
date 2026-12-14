@@ -23,7 +23,7 @@
   const TOKEN_KEY = 'pp-cotizador-sesion';
   const COL = { '2R': ['#3f9a78', '#2a6e55', '#ffffff'], '3R': ['#2e6d8e', '#1d4c66', '#ffffff'], vend: ['#d64541', '#a8302d', '#ffffff'], res: ['#f2c14e', '#c9962a', '#3d2c05'], sel: ['#d8693f', '#a94a26', '#ffffff'] };
 
-  const AJ0 = () => ({ desc: null, ap: null, m1: null, m2: null, engOn: false, eng: null, pct1: null, mens: null, modo: null, pctMens: null });
+  const AJ0 = () => ({ desc: null, precio: null, ap: null, m1: null, m2: null, engOn: false, eng: null, pct1: null, mens: null, modo: null, pctMens: null });
   const S = {
     cfg: null, lotes: [], lista: '', pinesPlano: null, pinesRender: null, sesion: null,
     paso: 1, lote: null, esquema: null, descOn: false, aj: AJ0(), inicio: C.hoyISO(), vigencia: null, entrega: '',
@@ -48,7 +48,7 @@
   const precioDe = l => l ? l.precio : null;
   const puedeElegir = l => !!l && l.precio != null;
   const ajustes = () => Object.assign({ descOn: S.descOn, inicio: S.inicio, maxMeses: S.cfg.limites.mensualidadesMaxFlex }, S.aj);
-  const calc = () => { const L = S.lote, e = esq(); return L && e && L.precio != null ? C.calcular(L.precio, e, ajustes()) : null; };
+  const calc = () => { const L = S.lote, e = esq(); const precio = e && e.tipo === 'flexible' && S.aj.precio != null ? S.aj.precio : L && L.precio; return L && e && precio != null ? C.calcular(precio, e, ajustes()) : null; };
   const dias = () => S.vigencia != null ? S.vigencia : S.cfg.vigenciaDias;
   const venceEl = () => C.masDias(new Date(), dias());
   const texto = k => ((S.cfg && S.cfg.textos[k]) || '').replace(/\{dias\}/g, dias());
@@ -330,6 +330,7 @@
     let f = sw('desc', S.descOn, 'Descuento', S.descOn ? 'Aplicado' : 'Sin descuento');
     if (S.descOn) f += campo('desc', 'Descuento aplicado', num + ' min="0" max="' + L.descuentoMax + '" step="0.5"', '', '%', x.desc);
     if (e.tipo === 'flexible') {
+      f += campo('precio', 'Precio de venta personalizado', num + ' min="1" step="1000"', '$', '', S.aj.precio != null ? S.aj.precio : (S.lote ? S.lote.precio : ''));
       f += campo('ap', 'Primer pago enganche', num + ' min="0" step="1000"', '$', '', x.ap);
       f += campo('pct1', 'Enganche total', num + ' min="0" max="100" step="0.5"', '', '% del precio', x.pct1);
       if (!c || c.resto > 0) f += campo('m1', 'Meses para completar enganche', num + ' min="1" max="' + L.plazoMax + '" step="1"', '', 'meses', x.m1);
@@ -362,7 +363,7 @@
   function tramos(c, e) {
     const t = [];
     const fila = (k, sub, p, pagos, v, cls) => t.push({ k, sub, p, pagos, v, cls });
-    fila('Precio de venta', 'Lista vigente', '', '', C.mxf(c.P));
+    fila('Precio de venta', c.flex && S.aj.precio != null ? 'Precio personalizado' : 'Lista vigente', '', '', C.mxf(c.P));
     if (c.D > 0) fila('Descuento aplicado', c.desc + '% sobre precio de venta', '', '', '−' + C.mxf(c.D));
     fila('Precio final', 'Base de cálculo del esquema', '', '', C.mxf(c.F), 'total');
     if (c.ap > 0) fila(lblAp(c), 'Forma parte del enganche', pctF(c.ap, c), '1', C.mxf(c.ap));
@@ -382,7 +383,7 @@
 
   function datosPlusvalia() {
     const L = S.lote;
-    const base = precioDe(L);
+    const base = (calc() || {}).P || precioDe(L);
     const pv = C.plusvalia(base, entregaClave(L), S.cfg.plusvalia, new Date());
     const maxA = Math.max.apply(null, pv.anios.map(a => a.opt).concat([1]));
     const barras = pv.anios.map(a => ({ anio: String(a.a), et: C.mxc(a.con), h: (a.opt / maxA * 100).toFixed(1) + '%', hc: (a.con / a.opt * 100).toFixed(1) + '%' }));
@@ -391,7 +392,7 @@
     return {
       barras,
       proy: [
-        { k: 'Hoy · ' + pv.y0, v: C.mx(base), d: 'Precio de lista', base: true },
+        { k: 'Hoy · ' + pv.y0, v: C.mx(base), d: S.aj.precio != null && esq().tipo === 'flexible' ? 'Precio personalizado' : 'Precio de lista', base: true },
         { k: 'Entrega ' + ent + ' · conservador', v: C.mx(pv.entCon), d: delta(pv.entCon) },
         { k: 'Entrega ' + ent + ' · optimista', v: C.mx(pv.entOpt), d: delta(pv.entOpt) },
         { k: '+5 años · ' + (pv.y0 + 5) + ' · optimista', v: C.mx(pv.cinco), d: delta(pv.cinco) }
@@ -469,7 +470,7 @@
     const filas = [];
     const r = (k, d, v, cls) => filas.push('<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + k + '</td><td>' + (d || '') + '</td><td>' + v + '</td></tr>');
     const grupo = t => filas.push('<tr class="grupo"><td colspan="3">' + t + '</td></tr>');
-    r('Precio de venta', 'Lista vigente', C.mxf(c.P));
+    r('Precio de venta', c.flex && S.aj.precio != null ? 'Precio personalizado' : 'Lista vigente', C.mxf(c.P));
     if (c.D > 0) { r('Descuento aplicado', c.desc + '%', '−' + C.mxf(c.D)); }
     r('Precio final', 'Base de cálculo', C.mxf(c.F), 'fuerte');
     grupo('Enganche ' + c.p1 + '% · reserva de precio y ubicación');
@@ -757,6 +758,7 @@
     const t = ev.target.value, n = num(t), lim = S.cfg.limites;
     switch (id) {
       case 'desc': S.aj.desc = n == null ? 0 : Math.max(0, Math.min(lim.descuentoMax, n)); break;
+      case 'precio': S.aj.precio = n == null ? null : Math.max(1, n); break;
       case 'ap': S.aj.ap = Math.max(0, n || 0); break;
       case 'eng': S.aj.eng = n == null ? 0 : Math.max(0, n); break;
       case 'm1': S.aj.m1 = Math.max(1, Math.min(lim.plazoMax, Math.round(n) || 1)); break;
@@ -785,7 +787,7 @@
   });
   document.addEventListener('change', ev => {
     const id = ev.target.dataset && ev.target.dataset.campo;
-    if (id && ['desc', 'ap', 'eng', 'm1', 'm2', 'inicio', 'pct1', 'mens', 'pctMens', 'vigencia'].includes(id)) render();
+    if (id && ['desc', 'precio', 'ap', 'eng', 'm1', 'm2', 'inicio', 'pct1', 'mens', 'pctMens', 'vigencia'].includes(id)) render();
   });
 
   window.addEventListener('beforeprint', () => {
