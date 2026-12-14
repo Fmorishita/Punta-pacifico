@@ -774,7 +774,7 @@
       case 'mens': S.aj.mens = Math.max(0, n || 0); break;
       case 'pctMens': S.aj.pctMens = n == null ? 0 : Math.max(0, Math.min(100, n)); break;
       case 'inicio': if (/^\d{4}-\d{2}-\d{2}$/.test(t)) S.inicio = t; break;
-      case 'entrega': S.entrega = /^\d{4}-\d{2}$/.test(t) ? t : ''; renderAside(); return;
+      case 'entrega': S.entrega = /^\d{4}-\d{2}$/.test(t) ? t : ''; if (S.paso === 3) $('vista').innerHTML = vistaCotizacion(); renderAside(); return;
       case 'vigencia':
         if (n != null && n >= 1) {
           S.vigencia = Math.min(lim.vigenciaMax || 90, Math.round(n));
