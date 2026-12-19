@@ -1,5 +1,5 @@
 {
- "_nota": "Precios: lista oficial 29 jun 26. Estatus (vendida/reservada): mapa de disponibilidad nov 2026. Vendidas sin precio en la lista van con precio null y lo toman de COTIZADOR_VENDIDAS (Vercel).",
+ "_nota": "Precios: lista oficial 29 jun 26. Estatus (vendida/reservada): mapa de disponibilidad dic 2026 (actualización 07 dic 2026). Vendidas sin precio en la lista van con precio null y lo toman de COTIZADOR_VENDIDAS (Vercel).",
  "fuente": "Lista de precios PP (actualización 29/06/2026)",
  "lista": "Lista de precios 29 jun 26",
  "lotes": [
@@ -13,7 +13,7 @@
    "precio": 3982780,
    "vendida": false,
    "entrega": "2028-08",
-   "reservada": true
+   "reservada": false
   },
   {
    "num": 2,
@@ -109,7 +109,7 @@
    "precio": 3982780,
    "vendida": false,
    "entrega": "2028-08",
-   "reservada": true
+   "reservada": false
   },
   {
    "num": 10,
@@ -179,9 +179,9 @@
    "tipo": "2R",
    "m2": 183.34,
    "precio": 3982780,
-   "vendida": false,
+   "vendida": true,
    "entrega": "2028-11",
-   "reservada": true
+   "reservada": false
   },
   {
    "num": 16,
@@ -277,7 +277,7 @@
    "precio": 4352900,
    "vendida": false,
    "entrega": "2028-10",
-   "reservada": false
+   "reservada": true
   },
   {
    "num": 24,
@@ -373,7 +373,7 @@
    "precio": 4352900,
    "vendida": false,
    "entrega": "2028-09",
-   "reservada": false
+   "reservada": true
   },
   {
    "num": 32,
@@ -467,7 +467,7 @@
    "tipo": "3R",
    "m2": 226.4,
    "precio": 4705545,
-   "vendida": false,
+   "vendida": true,
    "entrega": "2028-12",
    "reservada": false
   },
@@ -503,9 +503,9 @@
    "tipo": "3R",
    "m2": 204.16,
    "precio": 4570545,
-   "vendida": false,
+   "vendida": true,
    "entrega": "2028-12",
-   "reservada": true
+   "reservada": false
   },
   {
    "num": 43,
