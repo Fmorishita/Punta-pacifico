@@ -553,14 +553,19 @@
         const b = x.i === 0 || x.i === cal.length - 1 ? ' b' : '';
         return '<span class="i" data-fila>' + String(x.i + 1).padStart(2, '0') + '</span><span data-fila>' + C.fecha(x.d) + '</span><span class="' + b + '" data-fila>' + esc(x.k) + '</span><span class="r' + b + '" data-fila>' + C.mx(x.v) + '</span>';
       }).join('') + '</div>';
-    const tot = [
+    const tot = c.custom ? [
+      ['Pago 1', C.mxf(c.pagos[0].monto)],
+      [c.pagos.length + ' pagos personalizados', C.mxf(c.acum)],
+      ['Acumulado ' + c.pt + '%', C.mxf(c.acum)],
+      ['Pago al escriturar', C.mxf(c.esc)]
+    ] : [
       ['Pago inicial enganche', C.mxf(c.ap)],
       [c.m1 + ' mens. enganche', c.m1 ? C.mxf(c.mens1) : 'No aplica'],
       c.flex ? (c.m2 > 0 ? [c.m2 + ' mensualidades fijas', C.mxf(c.mens2)] : ['Mensualidades fijas', 'No aplica'])
         : (c.m2 > 0 ? [c.m2 + ' mens. segundo tramo', C.mxf(c.mens2)] : ['Segundo complemento', 'No aplica']),
       [c.flex ? 'Contra entrega' : 'A escrituración', C.mxf(c.esc)]
     ];
-    const destacado = c.m2 > 0 ? 2 : 3;
+    const destacado = c.custom ? 3 : c.m2 > 0 ? 2 : 3;
     let plus = '';
     if (cfg.plusvalia.mostrar !== false) {
       const pv = datosPlusvalia();
