@@ -25,6 +25,8 @@
       x.mens = aj.mens != null ? aj.mens : (e.mensualidad || 0);
       x.modo = aj.modo || e.modoMensualidad || 'monto';
       x.pctMens = aj.pctMens != null ? aj.pctMens : (e.pctMensualidades != null ? e.pctMensualidades : 10);
+      x.pagos = Array.isArray(aj.pagos) ? aj.pagos : parsePagos(aj.pagosTxt);
+      x.fechaEscritura = aj.fechaEscritura || '';
     }
     return x;
   }
@@ -52,11 +54,34 @@
    * meses entre el apartado y la fecha límite, menos los meses del enganche.
    * Dos modos: "monto" (mensualidad fija × n meses) o "pct" (un % del precio final repartido en n meses).
    */
+  /** Pagos personalizados: una línea por pago "AAAA-MM-DD monto". */
+  function parsePagos(txt) {
+    if (!txt) return [];
+    return String(txt).split(/\n+/).map(l => {
+      const m = l.trim().match(/^(\d{4}-\d{2}-\d{2})[\s,]+\$?([\d.,]+)$/);
+      return m ? { fecha: m[1], monto: parseFloat(m[2].replace(/,/g, '')) } : null;
+    }).filter(p => p && p.monto > 0);
+  }
+
   function calcularFlexible(precio, e, aj) {
     const x = entradas(e, aj);
     const P = precio;
     const D = P * x.desc / 100;
     const F = P - D;
+    if (x.pagos && x.pagos.length) {
+      const fp = v => String(Math.round(v * 100) / 100);
+      const acum = x.pagos.reduce((a, p) => a + p.monto, 0);
+      const esc = F - acum;
+      return {
+        P, D, F, desc: x.desc, pri: x.pagos[0].monto, seg: acum - x.pagos[0].monto, esc,
+        ap: x.pagos[0].monto, m1: 0, m2: x.pagos.length - 1, resto: 0, engOn: false,
+        p1: fp(x.pagos[0].monto / F * 100), p2: fp((acum - x.pagos[0].monto) / F * 100),
+        pe: fp(esc / F * 100), pt: fp(acum / F * 100),
+        mens1: 0, mens2: 0, inicial: x.pagos[0].monto,
+        flex: true, custom: true, pagos: x.pagos, acum, fechaEscritura: x.fechaEscritura,
+        modo: x.modo, maxN: 24, excedido: false, recortado: false, saldoEntrega: true
+      };
+    }
     const pct1 = clamp(+x.pct1 || 0, 0, 100);
     const pri = F * pct1 / 100;
     const ap = clamp(x.ap, 0, pri);
@@ -152,6 +177,11 @@
     const out = [];
     let acum = 0;
     const fila = (k, d, v) => { acum += v; out.push({ k, d, v, acum }); };
+    if (c.custom) {
+      c.pagos.forEach((p, i) => fila('Pago ' + (i + 1), fechaISO(p.fecha), p.monto));
+      if (c.esc > 0.005) fila('Pago al escriturar', c.fechaEscritura ? fechaISO(c.fechaEscritura) : null, c.esc);
+      return out;
+    }
     if (c.ap > 0) fila(c.resto > 0 ? 'Primer pago enganche' : 'Pago inicial enganche', base, c.ap);
     if (c.m1 > 0) {
       for (let i = 1; i <= c.m1; i++) fila((c.flex ? 'Enganche ' : 'Primer ') + c.p1 + '% · ' + i + '/' + c.m1, masMeses(base, i), c.mens1);
