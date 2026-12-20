@@ -64,7 +64,11 @@
     if (u >= 1e3) return 'US$' + Math.round(u / 1e3) + 'k';
     return 'US$' + Math.round(u);
   };
-  const notaUsd = () => usd() ? 'USD converted at MXN ' + tc() + ' per US$1; contract prices are in MXN.' : '';
+  const notaUsd = () => !usd() ? '' : en()
+    ? 'USD converted at MXN ' + tc() + ' per US$1; contract prices are in MXN. Payments will be calculated at the exchange rate in effect on the day of each transaction; amounts shown are for reference at today\'s exchange rate.'
+    : 'Montos convertidos a USD al tipo de cambio de MXN ' + tc() + ' por US$1; los precios de contrato son en MXN. Los pagos se calcularán al tipo de cambio vigente el día de cada operación; los montos mostrados son de referencia al tipo de cambio de hoy.';
+  // Superficies: en inglés se muestran en square feet (1 m² = 10.7639 sq ft).
+  const supTxt = v => !v ? '—' : en() ? (Math.round(+v * 10.7639 * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' sq ft' : (+v).toFixed(2) + ' m²';
   const MESES_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const MESES_EN_C = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const fechaL = d => !d ? (en() ? 'On delivery' : 'A la entrega') : en() ? MESES_EN_C[d.getMonth()] + ' ' + d.getDate() + ', ' + String(d.getFullYear()).slice(2) : C.fecha(d);
@@ -251,7 +255,7 @@
     if (!L) {
       h += '<div class="res-t"><b>Sin lote</b></div></div><div class="res-vacio">Elige una casa en el plano o en la lista para empezar.</div></div>';
     } else {
-      h += '<div class="res-t"><b>' + esc(L.lote) + '</b><span>' + tipoTxt(tipoCotizacion()) + ' · ' + L.m2.toFixed(2) + ' m²</span></div></div>';
+      h += '<div class="res-t"><b>' + esc(L.lote) + '</b><span>' + (en() ? tipoTxtL(tipoCotizacion()) : tipoTxt(tipoCotizacion())) + ' · ' + supTxt(L.m2) + '</span></div></div>';
       if (c) {
         h += '<div class="res-precio"><div class="k">Precio final · ' + esc(e.nombre) + '</div><div class="v">' + M(c.F) + '</div>' +
           (c.D > 0 ? '<div class="t">' + M(c.P) + '</div>' : '') + '</div>';
@@ -548,7 +552,7 @@
     const fechaH = fechaCortaL(hoy);
     const vence = fechaCortaL(venceEl());
     const sup = cfg.superficies[L.tipo] || {};
-    const m2 = v => v ? (+v).toFixed(2) + ' m²' : '—';
+    const m2 = supTxt;
     const vacio = v => esc(v && v.trim() ? v.trim() : '—');
     const leg = legalesL();
     const kv = pares => '<div class="hj-kv">' + pares.map(([k, v]) => '<span>' + k + '</span><span>' + v + '</span>').join('') + '</div>';
@@ -603,7 +607,7 @@
         '</div>' +
         '<div class="hj-2 hj-sec">' +
           '<div><div class="hj-tit">' + T('Prospecto', 'Prospect') + '</div>' + kv([[T('Nombre', 'Name'), '<b>' + vacio(S.cliente) + '</b>'], [T('Teléfono', 'Phone'), vacio(S.telefono)], [T('Correo', 'Email'), vacio(S.correo)], [T('Asesor', 'Sales advisor'), vacio(S.asesor)]]) + '</div>' +
-          '<div><div class="hj-tit">' + T('Propiedad', 'Property') + '</div>' + kv([[T('Lote / ubicación', 'Lot / location'), '<b>' + esc(ubic) + '</b> · ' + tipoTxtL(tipoCotizacion())], [T('Terreno', 'Lot size'), L.m2.toFixed(2) + ' m²'], [T('Construcción', 'Construction'), m2(sup.construccion)], ['Roof garden', m2(sup.roof)], [T('Superficie disfrutable', 'Usable area'), m2(sup.disfrutable)]]) + '</div>' +
+          '<div><div class="hj-tit">' + T('Propiedad', 'Property') + '</div>' + kv([[T('Lote / ubicación', 'Lot / location'), '<b>' + esc(ubic) + '</b> · ' + tipoTxtL(tipoCotizacion())], [T('Terreno', 'Lot size'), supTxt(L.m2)], [T('Construcción', 'Construction'), m2(sup.construccion)], ['Roof garden', m2(sup.roof)], [T('Superficie disfrutable', 'Usable area'), m2(sup.disfrutable)]]) + '</div>' +
         '</div>' +
         '<div class="hj-2 hj-sec" style="grid-template-columns:1.45fr 1fr">' +
           '<div><div class="hj-tit">' + T('Propuesta económica · ', 'Payment proposal · ') + esc(esqNombreL(e)) + '</div>' + barra + '<table class="hj-plan"><tbody>' + filas.join('') + '</tbody></table>' + (usd() ? '<div style="margin-top:6px;font-size:9px;color:var(--muted)">' + notaUsd() + '</div>' : '') + '</div>' +
@@ -616,7 +620,7 @@
         '<div class="hj-topo"><div class="marco" style="aspect-ratio:' + (tw / th).toFixed(4) + '">' +
           '<img src="' + IMG.color + '" alt="" style="left:' + pct(-tx, tw) + ';top:' + pct(-ty, th) + ';width:' + pct(W, tw) + '">' +
           '<span class="aro" style="left:' + pinL + ';top:' + pinT + '"></span><span class="nro" style="left:' + pinL + ';top:' + pinT + '">' + L.num + '</span></div>' +
-          '<div class="pie-l">' + T('Lote ', 'Lot ') + L.num + ' · ' + tipoTxtL(tipoCotizacion()) + ' · ' + L.m2.toFixed(2) + ' m²</div></div>' +
+          '<div class="pie-l">' + T('Lote ', 'Lot ') + L.num + ' · ' + tipoTxtL(tipoCotizacion()) + ' · ' + supTxt(L.m2) + '</div></div>' +
         '<div class="hj-firma"><div class="n">' + esc(S.cliente.trim()) + '</div><div class="r">' + T('Prospecto', 'Prospect') + '</div></div>' +
       '</div></div>' +
       '<div class="hj-pie"><div class="lema">' + esc(p.nombre + ' · ' + p.lema) + '</div><div class="leg">' +
