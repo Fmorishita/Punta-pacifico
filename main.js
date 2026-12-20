@@ -4,7 +4,7 @@
 
   const EN = (document.documentElement.lang || '').startsWith('en');
   const L = (es, en) => (EN ? en : es);
-  const FX = 18; // MXN por USD (aproximado) para la versión en inglés
+  const FX = 19.5; // MXN por USD (aproximado) para la versión en inglés
   const CONFIG = {
     whatsapp: '526462563006',
     waText: document.body.dataset.waText || L('Hola Fran, vi la web de Punta Pacífico y me interesa comprar una casa', "Hi Fran, I saw the Punta Pacífico website and I'm interested in buying a home"),
@@ -1019,7 +1019,7 @@
   /* ---------- Pop-up de salida: promoción de equipamiento incluido ---------- */
   const promoPics = (a, b, c) => `<div class="promo__pics"><figure><img src="assets/img/v4/eq-cocina-real.webp" alt="" width="480" height="600"><figcaption>${a}</figcaption></figure><figure><img src="assets/img/v4/eq-recamara-real.webp" alt="" width="480" height="600"><figcaption>${b}</figcaption></figure><figure><img src="assets/img/v4/eq-roof-real.webp" alt="" width="480" height="600"><figcaption>${c}</figcaption></figure></div>`;
   const promoHTML = EN
-    ? `<div class="promo">${promoPics('Equipped kitchen', 'Mini-split in every bedroom', 'Roof with grill')}<p class="promo__big">Up to <b>$25,000 USD</b> in equipment included in the price</p><ul class="checks checks--sm"><li>Kitchen with granite bar, stove, oven and hood</li><li>Mini-split A/C and closets</li><li>Smart home: digital lock, lights and climate from your phone</li><li>Roof with half bath, bar with sink, grill and pergola</li></ul></div>`
+    ? `<div class="promo">${promoPics('Equipped kitchen', 'Mini-split in every bedroom', 'Roof with grill')}<p class="promo__big">Up to <b>$23,077 USD</b> in equipment included in the price</p><ul class="checks checks--sm"><li>Kitchen with granite bar, stove, oven and hood</li><li>Mini-split A/C and closets</li><li>Smart home: digital lock, lights and climate from your phone</li><li>Roof with half bath, bar with sink, grill and pergola</li></ul></div>`
     : `<div class="promo">${promoPics('Cocina equipada', 'Minisplit en recámaras', 'Roof con asador')}<p class="promo__big">Ahorra hasta <b>$450,000</b> en equipamiento incluido en el precio</p><ul class="checks checks--sm"><li>Cocina con barra de granito, estufa con horno y campana</li><li>Minisplits y clósets</li><li>Smart home: cerradura digital, luces y clima desde tu celular</li><li>Roof con medio baño, barra con tarja, asador y pérgola</li></ul></div>`;
   let promoShown = false;
   try { promoShown = sessionStorage.getItem('pp_promo') === '1'; } catch (e) { /* noop */ }
