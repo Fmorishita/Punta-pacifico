@@ -23,7 +23,7 @@
   const TOKEN_KEY = 'pp-cotizador-sesion';
   const COL = { '2R': ['#3f9a78', '#2a6e55', '#ffffff'], '3R': ['#2e6d8e', '#1d4c66', '#ffffff'], vend: ['#d64541', '#a8302d', '#ffffff'], res: ['#f2c14e', '#c9962a', '#3d2c05'], sel: ['#d8693f', '#a94a26', '#ffffff'] };
 
-  const AJ0 = () => ({ desc: null, precio: null, recamaras: null, ap: null, m1: null, m2: null, engOn: false, eng: null, pct1: null, mens: null, modo: null, pctMens: null, pagosTxt: '', fechaEscritura: '' });
+  const AJ0 = () => ({ desc: null, precio: null, recamaras: null, ap: null, m1: null, m2: null, engOn: false, eng: null, pct1: null, mens: null, modo: null, pctMens: null });
   const S = {
     cfg: null, lotes: [], lista: '', pinesPlano: null, pinesRender: null, sesion: null,
     paso: 1, lote: null, esquema: null, descOn: false, aj: AJ0(), inicio: C.hoyISO(), vigencia: null, entrega: '',
@@ -343,8 +343,6 @@
       if (x.modo === 'pct') f += campo('pctMens', '% a cubrir con mensualidades', num + ' min="0" max="100" step="0.5"', '', '% del precio', x.pctMens);
       else f += campo('mens', 'Mensualidad fija', num + ' min="0" step="500"', '$', '', x.mens);
       f += campo('m2', 'Número de mensualidades', num + ' min="0" max="' + (c ? c.maxN : 60) + '" step="1" placeholder="' + (c ? 'Máximo: ' + c.maxN : 'Máximo') + '"', '', 'meses', S.aj.m2 != null ? S.aj.m2 : '');
-      f += '<div class="field" style="grid-column:1/-1"><label for="pp-pagosTxt">Pagos personalizados (opcional, uno por línea: AAAA-MM-DD monto)</label><textarea id="pp-pagosTxt" data-campo="pagosTxt" class="ta" rows="4" placeholder="2026-12-18 300000">' + esc(S.aj.pagosTxt || '') + '</textarea></div>';
-      f += '<div class="field"><label for="pp-fechaEscritura">Fecha pago al escriturar</label><div class="inp"><input id="pp-fechaEscritura" data-campo="fechaEscritura" type="date" value="' + esc(S.aj.fechaEscritura || '') + '"></div></div>';
     } else {
       const editaM1 = !!(c ? c.resto > 0 : (!e.apartadoTodo && e.m1 > 0));
       if (!e.apartadoTodo) f += campo('ap', 'Anticipo de apartado', num + ' min="0" step="1000"', '$', '', x.ap);
@@ -371,13 +369,6 @@
     fila('Precio de venta', c.flex && S.aj.precio != null ? 'Precio personalizado' : 'Lista vigente', '', '', C.mxf(c.P));
     if (c.D > 0) fila('Descuento aplicado', c.desc + '% sobre precio de venta', '', '', '−' + C.mxf(c.D));
     fila('Precio final', 'Base de cálculo del esquema', '', '', C.mxf(c.F), 'total');
-    if (c.custom) {
-      c.pagos.forEach((p, i) => fila('Pago ' + (i + 1), C.fechaCorta(C.fechaISO(p.fecha)), pctF(p.monto, c), '1', C.mxf(p.monto)));
-      fila('Acumulado', c.pagos.length + ' pagos', c.pt + '%', String(c.pagos.length), C.mxf(c.acum), 'total');
-      fila('Pago al escriturar', c.fechaEscritura ? C.fechaCorta(C.fechaISO(c.fechaEscritura)) : 'A la escritura', c.pe + '%', '1', C.mxf(c.esc), 'final');
-      fila('Total', 'Precio final', '100%', '', C.mxf(c.F), 'total');
-      return t;
-    }
     if (c.ap > 0) fila(lblAp(c), 'Forma parte del enganche', pctF(c.ap, c), '1', C.mxf(c.ap));
     if (c.m1 > 0) fila((c.flex ? 'Resto del enganche ' : 'Primer ') + c.p1 + '%', c.m1 + ' mensualidades de ' + C.mx(c.mens1), c.p1 + '%', String(c.m1), C.mx(c.resto));
     else if (c.resto > 0) fila('Pago inicial ' + c.p1 + '%', 'Un solo pago', c.p1 + '%', '1', C.mx(c.resto));
@@ -471,10 +462,10 @@
     const ubic = p.prefijoUbicacion + String(L.num).padStart(3, '0');
 
     // KPI de mensualidad principal
-    const mensK = c.custom ? ['Pago 1', C.mx(c.pagos[0].monto), C.fechaCorta(C.fechaISO(c.pagos[0].fecha))] : c.m2 > 0 ? [c.flex ? 'Mensualidad' : 'Mensualidad 2º tramo', C.mx(c.mens2), c.m2 + ' meses · ' + c.p2 + '%'] : c.m1 > 0 ? ['Mensualidad enganche', C.mx(c.mens1), c.m1 + ' meses'] : ['Apartado', C.mx(c.ap), 'un pago'];
+    const mensK = c.m2 > 0 ? [c.flex ? 'Mensualidad' : 'Mensualidad 2º tramo', C.mx(c.mens2), c.m2 + ' meses · ' + c.p2 + '%'] : c.m1 > 0 ? ['Mensualidad enganche', C.mx(c.mens1), c.m1 + ' meses'] : ['Apartado', C.mx(c.ap), 'un pago'];
 
     // Barra de proporciones
-    const partes = (c.custom ? [['Pagos', c.acum, '#b8923f'], ['Al escriturar', c.esc, '#14304d']] : [['Enganche', c.pri, '#b8923f'], [c.flex ? 'Mensualidades' : '2º enganche', c.seg, '#2e6d8e'], [c.flex ? 'Contra entrega' : 'Escritura', c.esc, '#14304d']]).filter(x => x[1] > 0.005);
+    const partes = [['Enganche', c.pri, '#b8923f'], [c.flex ? 'Mensualidades' : '2º enganche', c.seg, '#2e6d8e'], [c.flex ? 'Contra entrega' : 'Escritura', c.esc, '#14304d']].filter(x => x[1] > 0.005);
     const barra = '<div class="hj-barra">' + partes.map(([, v, col]) => '<i style="width:' + (v / c.F * 100).toFixed(2) + '%;background:' + col + '"></i>').join('') + '</div>' +
       '<div class="hj-ley">' + partes.map(([t, v, col]) => '<span><i style="background:' + col + '"></i>' + t + ' ' + (v / c.F * 100).toFixed(1) + '%</span>').join('') + '</div>';
 
@@ -485,12 +476,6 @@
     r('Precio de venta', c.flex && S.aj.precio != null ? 'Precio personalizado' : 'Lista vigente', C.mxf(c.P));
     if (c.D > 0) { r('Descuento aplicado', c.desc + '%', '−' + C.mxf(c.D)); }
     r('Precio final', 'Base de cálculo', C.mxf(c.F), 'fuerte');
-    if (c.custom) {
-      grupo('Calendario de pagos personalizado');
-      c.pagos.forEach((p, i) => r('Pago ' + (i + 1), C.fechaCorta(C.fechaISO(p.fecha)), C.mxf(p.monto)));
-      r('Acumulado', c.pt + '% del precio final', C.mxf(c.acum), 'fuerte');
-      r('Pago al escriturar', (c.fechaEscritura ? C.fechaCorta(C.fechaISO(c.fechaEscritura)) + ' · ' : '') + c.pe + '%', C.mxf(c.esc), 'final');
-    } else {
     grupo('Enganche ' + c.p1 + '% · reserva de precio y ubicación');
     r('Enganche ' + c.p1 + '%', '', C.mxf(c.pri));
     r(lblAp(c) + ' · ' + pctF(c.ap, c), '', C.mxf(c.ap));
@@ -502,7 +487,6 @@
       r('Mensualidad', c.m2 + ' pagos', C.mxf(c.mens2), 'mens');
     }
     r(c.flex ? 'Saldo contra entrega' : 'Saldo a financiar a escritura', c.pe + '%', C.mxf(c.esc), 'final');
-    }
 
     const reqs = '<div class="hj-req">' + cfg.requisitos.entrega.map(t => '<div><i></i>' + esc(t) + '</div>').join('') +
       '<div class="sub">Se firman después</div>' + cfg.requisitos.firma.map(t => '<div class="firma"><i></i>' + esc(t) + '</div>').join('') + '</div>';
@@ -553,19 +537,14 @@
         const b = x.i === 0 || x.i === cal.length - 1 ? ' b' : '';
         return '<span class="i" data-fila>' + String(x.i + 1).padStart(2, '0') + '</span><span data-fila>' + C.fecha(x.d) + '</span><span class="' + b + '" data-fila>' + esc(x.k) + '</span><span class="r' + b + '" data-fila>' + C.mx(x.v) + '</span>';
       }).join('') + '</div>';
-    const tot = c.custom ? [
-      ['Pago 1', C.mxf(c.pagos[0].monto)],
-      [c.pagos.length + ' pagos personalizados', C.mxf(c.acum)],
-      ['Acumulado ' + c.pt + '%', C.mxf(c.acum)],
-      ['Pago al escriturar', C.mxf(c.esc)]
-    ] : [
+    const tot = [
       ['Pago inicial enganche', C.mxf(c.ap)],
       [c.m1 + ' mens. enganche', c.m1 ? C.mxf(c.mens1) : 'No aplica'],
       c.flex ? (c.m2 > 0 ? [c.m2 + ' mensualidades fijas', C.mxf(c.mens2)] : ['Mensualidades fijas', 'No aplica'])
         : (c.m2 > 0 ? [c.m2 + ' mens. segundo tramo', C.mxf(c.mens2)] : ['Segundo complemento', 'No aplica']),
       [c.flex ? 'Contra entrega' : 'A escrituración', C.mxf(c.esc)]
     ];
-    const destacado = c.custom ? 3 : c.m2 > 0 ? 2 : 3;
+    const destacado = c.m2 > 0 ? 2 : 3;
     let plus = '';
     if (cfg.plusvalia.mostrar !== false) {
       const pv = datosPlusvalia();
@@ -795,8 +774,6 @@
       case 'mens': S.aj.mens = Math.max(0, n || 0); break;
       case 'pctMens': S.aj.pctMens = n == null ? 0 : Math.max(0, Math.min(100, n)); break;
       case 'inicio': if (/^\d{4}-\d{2}-\d{2}$/.test(t)) S.inicio = t; break;
-      case 'pagosTxt': S.aj.pagosTxt = t; break;
-      case 'fechaEscritura': S.aj.fechaEscritura = /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : ''; break;
       case 'entrega': S.entrega = /^\d{4}-\d{2}$/.test(t) ? t : ''; if (S.paso === 3) $('vista').innerHTML = vistaCotizacion(); renderAside(); return;
       case 'vigencia':
         if (n != null && n >= 1) {
@@ -814,7 +791,7 @@
   });
   document.addEventListener('change', ev => {
     const id = ev.target.dataset && ev.target.dataset.campo;
-    if (id && ['desc', 'precio', 'recamaras', 'ap', 'eng', 'm1', 'm2', 'inicio', 'pct1', 'mens', 'pctMens', 'vigencia', 'pagosTxt', 'fechaEscritura'].includes(id)) render();
+    if (id && ['desc', 'precio', 'recamaras', 'ap', 'eng', 'm1', 'm2', 'inicio', 'pct1', 'mens', 'pctMens', 'vigencia'].includes(id)) render();
   });
 
   window.addEventListener('beforeprint', () => {
