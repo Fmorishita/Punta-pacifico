@@ -28,7 +28,8 @@
     cfg: null, lotes: [], lista: '', pinesPlano: null, pinesRender: null, sesion: null,
     paso: 1, lote: null, esquema: null, descOn: false, aj: AJ0(), inicio: C.hoyISO(), vigencia: null, entrega: '',
     filtro: 'todos', modo: 'color',
-    cliente: '', telefono: '', correo: '', asesor: '', obs: '', pdf: null
+    cliente: '', telefono: '', correo: '', asesor: '', obs: '', pdf: null,
+    moneda: 'MXN', tc: 20.0927, idioma: 'es'
   };
 
   const $ = id => document.getElementById(id);
@@ -43,6 +44,82 @@
   const pctF = (v, c) => (Math.round(v / c.F * 10000) / 100) + '%';
   const tipoTxt = t => t === '2R' ? '2 recámaras' : '3 recámaras';
   const tipoCotizacion = () => esq() && esq().tipo === 'flexible' && S.aj.recamaras ? S.aj.recamaras : (S.lote && S.lote.tipo);
+  // ---------- Moneda e idioma de la cotización ----------
+  // Los cálculos y la captura siguen en MXN; moneda/idioma solo cambian la presentación.
+  const en = () => S.idioma === 'en';
+  const usd = () => S.moneda === 'USD';
+  const tc = () => (S.tc > 0 ? S.tc : 20.0927);
+  const conv = v => usd() ? v / tc() : v;
+  const M = v => (v == null || isNaN(v)) ? '—' : usd() ? 'US$' + Math.round(conv(v)).toLocaleString('en-US') : C.mx(v);
+  const Mf = v => {
+    if (v == null || isNaN(v)) return '—';
+    if (!usd()) return C.mxf(v);
+    const r = Math.round(conv(v) * 100) / 100;
+    return 'US$' + r.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+  const Mc = v => {
+    if (!usd()) return C.mxc(v);
+    const u = conv(v);
+    if (u >= 1e6) return 'US$' + (u / 1e6).toFixed(2) + 'M';
+    if (u >= 1e3) return 'US$' + Math.round(u / 1e3) + 'k';
+    return 'US$' + Math.round(u);
+  };
+  const notaUsd = () => usd() ? 'USD converted at MXN ' + tc() + ' per US$1; contract prices are in MXN.' : '';
+  const MESES_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MESES_EN_C = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const fechaL = d => !d ? (en() ? 'On delivery' : 'A la entrega') : en() ? MESES_EN_C[d.getMonth()] + ' ' + d.getDate() + ', ' + String(d.getFullYear()).slice(2) : C.fecha(d);
+  const fechaCortaL = d => en() ? String(d.getDate()).padStart(2, '0') + '-' + MESES_EN_C[d.getMonth()] + '-' + d.getFullYear() : C.fechaCorta(d);
+  const mesAnioL = ym => {
+    if (!ym) return '';
+    if (!en()) return C.mesAnio(ym);
+    const [y, m] = String(ym).split('-').map(Number);
+    return MESES_EN[m - 1] + ' ' + y;
+  };
+  const entregaTxtL = L => S.entrega ? mesAnioL(S.entrega) : C.anio(L && L.entrega);
+  const tipoTxtL = t => en() ? (t === '2R' ? '2 bedrooms' : '3 bedrooms') : tipoTxt(t);
+  const lblApL = c => en() ? (c.resto > 0 ? 'First down payment' : 'Initial down payment') : lblAp(c);
+  const esqNombreL = e => {
+    if (!en()) return e.nombre;
+    return ({ e50: 'MXN $50,000 down payment plan', e100: 'MXN $100,000 down payment plan', e10: '10% down payment plan', e40: '40% cash down payment plan', e10e90: '10% down payment - 90% at closing plan', flex: 'Custom payment plan' })[e.id] || e.nombre;
+  };
+  /** Conceptos del calendario (calc.js los genera en español) al idioma de la cotización. */
+  const conceptoL = k => {
+    if (!en()) return k;
+    return String(k)
+      .replace('Primer pago enganche', 'First down payment')
+      .replace('Pago inicial enganche', 'Initial down payment')
+      .replace(/^Enganche /, 'Down payment ')
+      .replace(/^Primer /, 'First ')
+      .replace(/^Segundo /, 'Second ')
+      .replace(/^Pago inicial /, 'Initial payment ')
+      .replace(/^Mensualidad /, 'Monthly payment ')
+      .replace(/^Contra entrega /, 'Balance on delivery ')
+      .replace(/^Diferido /, 'Deferred ')
+      .replace(/^Escrituración /, 'At closing ');
+  };
+  const T = (es, enTxt) => en() ? enTxt : es;
+  const OBS_EN = 'Includes kitchen with granite countertop, stove with oven and range hood; closets in bedrooms; ceramic tile flooring; mini-split A/C in bedrooms and living-dining area; bathrooms with tempered glass shower enclosures and smart home equipment. Each home also features a roof garden with a half bathroom, counter with sink, grill and pergola, providing an additional space for gathering, relaxing and enjoying the views.';
+  const REQ_EN = {
+    'Identificación oficial vigente': 'Valid official ID',
+    'Acta de nacimiento': 'Birth certificate',
+    'CURP': 'CURP (unique population registry code)',
+    'Constancia de situación fiscal': 'Tax status certificate (Constancia de situación fiscal)',
+    'Comprobante de domicilio': 'Proof of address',
+    'Carátula de cuenta bancaria': 'Bank account cover page',
+    'Se firman después': 'Signed later'
+  };
+  const reqL = t => en() ? (REQ_EN[t] || t.replace('Aviso de privacidad', 'Privacy notice').replace('Formato PLD', 'AML (PLD) form')) : t;
+  const legalL = k => {
+    if (!en()) return texto(k);
+    return ({
+      legalVendida: 'Sold or reserved unit: this quote is subject to review and confirmation by General Management',
+      legalPersonalizado: 'Custom payment plan subject to commercial authorization.',
+      legalHoja1: 'This quote is for information purposes only and is subject to availability, validity, price changes and commercial authorization.',
+      legalHoja2: 'Estimated dates from the reservation date. Illustrative value projection; it does not constitute a guarantee of return. Quote valid for ' + dias() + ' calendar days.'
+    })[k] || texto(k);
+  };
+  const legalesL = () => [S.lote && ocupada(S.lote) ? legalL('legalVendida') : '', esq() && esq().tipo === 'flexible' ? legalL('legalPersonalizado') : ''].filter(Boolean).map(t => t.replace(/\.\s*$/, ''));
+
 
   // ---------- Datos derivados ----------
   const esq = () => S.cfg ? (S.cfg.esquemas.lista.find(e => e.id === S.esquema) || S.cfg.esquemas.lista[0]) : null;
@@ -176,17 +253,17 @@
     } else {
       h += '<div class="res-t"><b>' + esc(L.lote) + '</b><span>' + tipoTxt(tipoCotizacion()) + ' · ' + L.m2.toFixed(2) + ' m²</span></div></div>';
       if (c) {
-        h += '<div class="res-precio"><div class="k">Precio final · ' + esc(e.nombre) + '</div><div class="v">' + C.mx(c.F) + '</div>' +
-          (c.D > 0 ? '<div class="t">' + C.mx(c.P) + '</div>' : '') + '</div>';
+        h += '<div class="res-precio"><div class="k">Precio final · ' + esc(e.nombre) + '</div><div class="v">' + M(c.F) + '</div>' +
+          (c.D > 0 ? '<div class="t">' + M(c.P) + '</div>' : '') + '</div>';
         const seg = [[c.pri, '#d9c49a'], [c.seg, '#5fa3c4'], [c.esc, 'rgba(255,255,255,.35)']];
         h += '<div class="barra-pct">' + seg.map(([v, col]) => v > 0 ? '<i style="width:' + (v / c.F * 100).toFixed(2) + '%;background:' + col + '"></i>' : '').join('') + '</div>';
         const f = [];
         const fila = (k, v, fuerte) => f.push('<div' + (fuerte ? ' class="fuerte"' : '') + '><span>' + esc(k) + '</span><span>' + esc(v) + '</span></div>');
-        if (c.D > 0) fila('Descuento ' + c.desc + '%', '−' + C.mx(c.D));
-        fila(lblAp(c), C.mx(c.ap));
-        if (c.m1 > 0) fila(c.m1 + ' mens. enganche ' + c.p1 + '%', C.mx(c.mens1));
-        if (c.m2 > 0) fila(c.flex ? c.m2 + ' mensualidades ' + c.p2 + '%' : c.m2 + ' mens. segundo ' + c.p2 + '%', C.mx(c.mens2), c.flex);
-        fila(c.flex ? 'Contra entrega ' + c.pe + '%' : 'A escritura ' + c.pe + '%', C.mx(c.esc), !c.flex);
+        if (c.D > 0) fila('Descuento ' + c.desc + '%', '−' + M(c.D));
+        fila(lblAp(c), M(c.ap));
+        if (c.m1 > 0) fila(c.m1 + ' mens. enganche ' + c.p1 + '%', M(c.mens1));
+        if (c.m2 > 0) fila(c.flex ? c.m2 + ' mensualidades ' + c.p2 + '%' : c.m2 + ' mens. segundo ' + c.p2 + '%', M(c.mens2), c.flex);
+        fila(c.flex ? 'Contra entrega ' + c.pe + '%' : 'A escritura ' + c.pe + '%', M(c.esc), !c.flex);
         h += '<div class="res-filas">' + f.join('') + '</div></div>';
       } else {
         h += '<div class="res-vacio">Precio no disponible para esta casa.</div></div>';
@@ -290,9 +367,9 @@
     const c = calc(), e = esq();
     if (!c) return '';
     if (c.flex) {
-      let t = '<b>Enganche ' + c.p1 + '%:</b> ' + C.mx(c.pri) + ' (primer pago ' + C.mx(c.ap) + (c.m1 ? ' + ' + c.m1 + ' × ' + C.mx(c.mens1) : '') + '). ';
-      t += c.m2 > 0 ? '<b>' + c.m2 + ' mensualidades</b> de ' + C.mx(c.mens2) + ' = ' + C.mx(c.seg) + ' (' + c.p2 + '%). ' : 'Sin mensualidades. ';
-      t += '<b>Contra entrega:</b> ' + C.mx(c.esc) + ' (' + c.pe + '%).';
+      let t = '<b>Enganche ' + c.p1 + '%:</b> ' + M(c.pri) + ' (primer pago ' + M(c.ap) + (c.m1 ? ' + ' + c.m1 + ' × ' + M(c.mens1) : '') + '). ';
+      t += c.m2 > 0 ? '<b>' + c.m2 + ' mensualidades</b> de ' + M(c.mens2) + ' = ' + M(c.seg) + ' (' + c.p2 + '%). ' : 'Sin mensualidades. ';
+      t += '<b>Contra entrega:</b> ' + M(c.esc) + ' (' + c.pe + '%).';
       const cal = C.calendario(c, S.inicio, S.entrega);
       const ult = c.m2 > 0 ? cal[cal.length - 2] : null;
       t += '<br><span class="muted">Máximo ' + c.maxN + ' mensualidades' + (ult ? ' · última: ' + C.fecha(ult.d) : '') + '.</span>';
@@ -301,10 +378,10 @@
       return t;
     }
     if (c.engOn) {
-      return '<b>Enganche personalizado:</b> ' + C.mx(c.pri) + ' (' + c.p1 + '% del precio final). ' +
-        (c.seg > 0 ? 'El 2º complemento de ' + C.mx(c.seg) + ' completa el ' + c.pt + '%.' : 'Cubre el ' + (e.pct.primero + e.pct.segundo) + '% o más: el excedente reduce el saldo a escritura.');
+      return '<b>Enganche personalizado:</b> ' + M(c.pri) + ' (' + c.p1 + '% del precio final). ' +
+        (c.seg > 0 ? 'El 2º complemento de ' + M(c.seg) + ' completa el ' + c.pt + '%.' : 'Cubre el ' + (e.pct.primero + e.pct.segundo) + '% o más: el excedente reduce el saldo a escritura.');
     }
-    if (e.apartadoTodo) return '<b>Apartado</b> = ' + c.p1 + '% del precio final (' + C.mx(c.ap) + ').';
+    if (e.apartadoTodo) return '<b>Apartado</b> = ' + c.p1 + '% del precio final (' + M(c.ap) + ').';
     return '';
   }
 
@@ -312,6 +389,19 @@
     const ch = (t, cls) => '<span class="chip' + (cls ? ' ' + cls : '') + '">' + esc(t) + '</span>';
     if (s.tipo === 'flexible') return ch('Tú decides montos y plazos', 'gold') + ch('Saldo contra entrega');
     return ch('Apartado ' + s.apartadoTxt) + ch(s.saldo) + (s.descuento ? ch('Hasta ' + s.descuento + '% desc.', 'gold') : '');
+  }
+
+  /** Controles de moneda e idioma de la cotización (la captura sigue en MXN). */
+  function htmlMonedaIdioma() {
+    let h = '<div class="field"><label for="pp-moneda">Moneda de la cotización</label><div class="inp"><select id="pp-moneda" data-campo="moneda">' +
+      '<option value="MXN"' + (!usd() ? ' selected' : '') + '>MXN (pesos)</option>' +
+      '<option value="USD"' + (usd() ? ' selected' : '') + '>USD (dólares)</option></select></div></div>';
+    if (usd()) h += '<div class="field"><label for="pp-tc">Tipo de cambio</label><div class="inp"><input id="pp-tc" data-campo="tc" type="number" inputmode="decimal" min="0.01" step="0.0001" value="' + esc(S.tc) + '"><span class="suf">MXN por US$1</span></div></div>';
+    h += '<div class="field"><label for="pp-idioma">Idioma de la cotización</label><div class="inp"><select id="pp-idioma" data-campo="idioma">' +
+      '<option value="es"' + (!en() ? ' selected' : '') + '>Español</option>' +
+      '<option value="en"' + (en() ? ' selected' : '') + '>English</option></select></div></div>';
+    if (usd()) h += '<p class="nota-pie" style="grid-column:1/-1">Captura los montos en MXN; la cotización y el PDF salen en USD al tipo de cambio indicado.</p>';
+    return h;
   }
 
   function vistaEsquema() {
@@ -352,6 +442,7 @@
       if (e.pct.segundo > 0) f += campo('m2', 'Plazo 2º enganche', num + ' min="1" max="' + L.plazoMax + '" step="1"', '', 'meses', x.m2);
     }
     f += '<div class="field"><label for="pp-inicio">Fecha de apartado</label><div class="inp"><input id="pp-inicio" data-campo="inicio" type="date" value="' + esc(S.inicio) + '"></div></div>';
+    f += htmlMonedaIdioma();
 
     return '<div class="card"><div class="card-top"><div><h2 class="h2">Esquema de pago</h2><p class="sub2">' + esc(S.cfg.esquemas.reglas[0] || '') + ' Sin intereses.</p></div></div>' +
         '<div class="esquemas">' + tarjetas + '</div></div>' +
@@ -366,21 +457,22 @@
   function tramos(c, e) {
     const t = [];
     const fila = (k, sub, p, pagos, v, cls) => t.push({ k, sub, p, pagos, v, cls });
-    fila('Precio de venta', c.flex && S.aj.precio != null ? 'Precio personalizado' : 'Lista vigente', '', '', C.mxf(c.P));
-    if (c.D > 0) fila('Descuento aplicado', c.desc + '% sobre precio de venta', '', '', '−' + C.mxf(c.D));
-    fila('Precio final', 'Base de cálculo del esquema', '', '', C.mxf(c.F), 'total');
-    if (c.ap > 0) fila(lblAp(c), 'Forma parte del enganche', pctF(c.ap, c), '1', C.mxf(c.ap));
-    if (c.m1 > 0) fila((c.flex ? 'Resto del enganche ' : 'Primer ') + c.p1 + '%', c.m1 + ' mensualidades de ' + C.mx(c.mens1), c.p1 + '%', String(c.m1), C.mx(c.resto));
-    else if (c.resto > 0) fila('Pago inicial ' + c.p1 + '%', 'Un solo pago', c.p1 + '%', '1', C.mx(c.resto));
+    fila(T('Precio de venta', 'Sale price'), c.flex && S.aj.precio != null ? T('Precio personalizado', 'Custom price') : T('Lista vigente', 'Current price list'), '', '', Mf(c.P));
+    if (c.D > 0) fila(T('Descuento aplicado', 'Discount applied'), c.desc + T('% sobre precio de venta', '% off sale price'), '', '', '−' + Mf(c.D));
+    fila(T('Precio final', 'Final price'), T('Base de cálculo del esquema', 'Calculation base for the payment plan'), '', '', Mf(c.F), 'total');
+    if (c.ap > 0) fila(lblApL(c), T('Forma parte del enganche', 'Part of the down payment'), pctF(c.ap, c), '1', Mf(c.ap));
+    // Columna % del resto: solo lo que falta del enganche, no el % total (ej. 5.02% + 4.98% = 10%).
+    if (c.m1 > 0) fila((c.flex ? T('Resto del enganche ', 'Remaining down payment ') : T('Primer ', 'First ')) + c.p1 + '%', c.m1 + T(' mensualidades de ', ' monthly payments of ') + M(c.mens1), pctF(c.resto, c), String(c.m1), M(c.resto));
+    else if (c.resto > 0) fila(T('Pago inicial ', 'Initial payment ') + c.p1 + '%', T('Un solo pago', 'Single payment'), pctF(c.resto, c), '1', M(c.resto));
     if (c.flex) {
-      if (c.m2 > 0) fila('Mensualidades fijas', c.m2 + ' mensualidades de ' + C.mx(c.mens2), c.p2 + '%', String(c.m2), C.mx(c.seg));
-      fila('Saldo contra entrega', 'Se liquida a la escritura', c.pe + '%', '1', C.mxf(c.esc), 'final');
+      if (c.m2 > 0) fila(T('Mensualidades fijas', 'Fixed monthly payments'), c.m2 + T(' mensualidades de ', ' monthly payments of ') + M(c.mens2), c.p2 + '%', String(c.m2), M(c.seg));
+      fila(T('Saldo contra entrega', 'Balance on delivery'), T('Se liquida a la escritura', 'Paid at closing (deed signing)'), c.pe + '%', '1', Mf(c.esc), 'final');
     } else {
-      if (c.m2 > 0) fila('Segundo ' + c.p2 + '%', c.m2 + ' mensualidades de ' + C.mx(c.mens2), c.p2 + '%', String(c.m2), C.mx(c.seg));
-      else if (c.seg > 0) fila('Diferido ' + c.p2 + '%', 'Un solo pago', c.p2 + '%', '1', C.mx(c.seg));
-      fila('Saldo a escritura', c.engOn ? c.pe + '% a escritura' : e.saldo, c.pe + '%', '1', C.mxf(c.esc), 'final');
+      if (c.m2 > 0) fila(T('Segundo ', 'Second ') + c.p2 + '%', c.m2 + T(' mensualidades de ', ' monthly payments of ') + M(c.mens2), c.p2 + '%', String(c.m2), M(c.seg));
+      else if (c.seg > 0) fila(T('Diferido ', 'Deferred ') + c.p2 + '%', T('Un solo pago', 'Single payment'), c.p2 + '%', '1', M(c.seg));
+      fila(T('Saldo a escritura', 'Balance at closing'), c.engOn ? c.pe + T('% a escritura', '% at closing') : (en() ? c.pe + '% at closing' : e.saldo), c.pe + '%', '1', Mf(c.esc), 'final');
     }
-    fila('Total', 'Precio final', '100%', '', C.mxf(c.F), 'total');
+    fila('Total', T('Precio final', 'Final price'), '100%', '', Mf(c.F), 'total');
     return t;
   }
 
@@ -389,18 +481,18 @@
     const base = (calc() || {}).P || precioDe(L);
     const pv = C.plusvalia(base, entregaClave(L), S.cfg.plusvalia, new Date());
     const maxA = Math.max.apply(null, pv.anios.map(a => a.opt).concat([1]));
-    const barras = pv.anios.map(a => ({ anio: String(a.a), et: C.mxc(a.con), h: (a.opt / maxA * 100).toFixed(1) + '%', hc: (a.con / a.opt * 100).toFixed(1) + '%' }));
+    const barras = pv.anios.map(a => ({ anio: String(a.a), et: Mc(a.con), h: (a.opt / maxA * 100).toFixed(1) + '%', hc: (a.con / a.opt * 100).toFixed(1) + '%' }));
     const delta = v => '+' + ((v / base - 1) * 100).toFixed(1) + '%';
-    const ent = entregaTxt(L) || '—';
+    const ent = entregaTxtL(L) || '—';
     return {
       barras,
       proy: [
-        { k: 'Hoy · ' + pv.y0, v: C.mx(base), d: S.aj.precio != null && esq().tipo === 'flexible' ? 'Precio personalizado' : 'Precio de lista', base: true },
-        { k: 'Entrega ' + ent + ' · conservador', v: C.mx(pv.entCon), d: delta(pv.entCon) },
-        { k: 'Entrega ' + ent + ' · optimista', v: C.mx(pv.entOpt), d: delta(pv.entOpt) },
-        { k: '+5 años · ' + (pv.y0 + 5) + ' · optimista', v: C.mx(pv.cinco), d: delta(pv.cinco) }
+        { k: T('Hoy · ', 'Today · ') + pv.y0, v: M(base), d: S.aj.precio != null && esq().tipo === 'flexible' ? T('Precio personalizado', 'Custom price') : T('Precio de lista', 'List price'), base: true },
+        { k: T('Entrega ', 'Delivery ') + ent + T(' · conservador', ' · conservative'), v: M(pv.entCon), d: delta(pv.entCon) },
+        { k: T('Entrega ', 'Delivery ') + ent + T(' · optimista', ' · optimistic'), v: M(pv.entOpt), d: delta(pv.entOpt) },
+        { k: T('+5 años · ', '+5 years · ') + (pv.y0 + 5) + T(' · optimista', ' · optimistic'), v: M(pv.cinco), d: delta(pv.cinco) }
       ],
-      leyenda: 'Apreciación anual compuesta · conservador ' + pv.tCon + '% · optimista ' + pv.tOpt + '%'
+      leyenda: T('Apreciación anual compuesta · conservador ', 'Compound annual appreciation · conservative ') + pv.tCon + T('% · optimista ', '% · optimistic ') + pv.tOpt + '%'
     };
   }
 
@@ -417,30 +509,31 @@
         '<div class="field"><label for="pp-vigencia">Vigencia de la cotización</label><div class="inp"><input id="pp-vigencia" data-campo="vigencia" type="number" inputmode="numeric" min="1" max="' + S.cfg.limites.vigenciaMax + '" step="1" value="' + dias() + '"><span class="suf">días</span></div></div>' +
         '<div class="field"><label for="pp-entrega">Entrega estimada (opcional)</label><div class="inp"><input id="pp-entrega" data-campo="entrega" type="month" value="' + esc(S.entrega) + '" placeholder="' + esc(C.anio(S.lote && S.lote.entrega)) + '"></div></div>' +
         '<div class="field"><span class="lbl">Válida hasta</span><div class="inp" style="background:var(--sand)"><input id="pp-vence" readonly tabindex="-1" value="' + esc(C.fechaLarga(venceEl())) + '"></div></div>' +
+        htmlMonedaIdioma() +
       '</div>' +
       '<div class="field" style="margin-top:16px"><label for="pp-obs">Observaciones</label><textarea id="pp-obs" class="ta" rows="4" data-campo="obs">' + esc(S.obs) + '</textarea></div></div>';
 
     if (!c) return h + '<div class="card"><p class="nota-calc" style="margin:0">Elige una casa en el paso 1 para ver la estructura de pago.</p></div>';
 
-    h += '<div class="card"><div class="card-top"><h2 class="h2">Estructura de pago</h2><span class="chip">' + esc(e.nombre) + '</span></div>' +
-      '<div style="overflow-x:auto"><table class="tabla"><thead><tr><th>Concepto</th><th class="r">%</th><th class="r">Pagos</th><th class="r">Importe</th></tr></thead><tbody>' +
+    h += '<div class="card"><div class="card-top"><h2 class="h2">' + T('Estructura de pago', 'Payment structure') + '</h2><span class="chip">' + esc(esqNombreL(e)) + '</span></div>' +
+      '<div style="overflow-x:auto"><table class="tabla"><thead><tr><th>' + T('Concepto', 'Item') + '</th><th class="r">%</th><th class="r">' + T('Pagos', 'Payments') + '</th><th class="r">' + T('Importe', 'Amount') + '</th></tr></thead><tbody>' +
       tramos(c, e).map(t => '<tr' + (t.cls ? ' class="' + t.cls + '"' : '') + '><td>' + esc(t.k) + '<span class="s">' + esc(t.sub) + '</span></td><td class="r">' + esc(t.p) + '</td><td class="r">' + esc(t.pagos) + '</td><td class="r">' + esc(t.v) + '</td></tr>').join('') +
-      '</tbody></table></div></div>';
+      '</tbody></table></div>' + (usd() ? '<p class="nota-pie">' + notaUsd() + '</p>' : '') + '</div>';
 
     if (S.cfg.mostrarCalendario !== false) {
       const cal = C.calendario(c, S.inicio, S.entrega);
-      h += '<div class="card"><div class="card-top"><h2 class="h2">Calendario</h2><span class="chip">' + cal.length + ' pagos</span></div>' +
-        '<div class="scroll"><table class="tabla"><thead><tr><th>#</th><th>Fecha</th><th>Concepto</th><th class="r">Pago</th><th class="r">Acumulado</th></tr></thead><tbody>' +
-        cal.map((r, i) => '<tr><td class="muted">' + String(i + 1).padStart(2, '0') + '</td><td>' + C.fecha(r.d) + '</td><td>' + esc(r.k) + '</td><td class="r">' + C.mx(r.v) + '</td><td class="r muted">' + C.mx(r.acum) + '</td></tr>').join('') +
+      h += '<div class="card"><div class="card-top"><h2 class="h2">' + T('Calendario', 'Payment schedule') + '</h2><span class="chip">' + cal.length + T(' pagos', ' payments') + '</span></div>' +
+        '<div class="scroll"><table class="tabla"><thead><tr><th>#</th><th>' + T('Fecha', 'Date') + '</th><th>' + T('Concepto', 'Item') + '</th><th class="r">' + T('Pago', 'Payment') + '</th><th class="r">' + T('Acumulado', 'Cumulative') + '</th></tr></thead><tbody>' +
+        cal.map((r, i) => '<tr><td class="muted">' + String(i + 1).padStart(2, '0') + '</td><td>' + fechaL(r.d) + '</td><td>' + esc(conceptoL(r.k)) + '</td><td class="r">' + M(r.v) + '</td><td class="r muted">' + M(r.acum) + '</td></tr>').join('') +
         '</tbody></table></div></div>';
     }
 
     if (S.cfg.plusvalia.mostrar !== false) {
       const pv = datosPlusvalia();
-      h += '<div class="card"><div class="card-top"><div><h2 class="h2">Valor de la propiedad</h2><p class="sub2">' + esc(pv.leyenda) + '</p></div></div>' +
+      h += '<div class="card"><div class="card-top"><div><h2 class="h2">' + T('Valor de la propiedad', 'Property value') + '</h2><p class="sub2">' + esc(pv.leyenda) + '</p></div></div>' +
         '<div class="graf">' + pv.barras.map(b =>
           '<div class="col"><span class="et">' + b.et + '</span><div class="area"><div class="par" style="height:' + b.h + '"><i style="background:#d9c49a;height:' + b.hc + '"></i><i style="background:var(--navy);height:100%"></i></div></div><span class="a">' + b.anio + '</span></div>').join('') +
-        '</div><div class="leyenda"><span><i class="dot" style="background:#d9c49a"></i>Conservador</span><span><i class="dot" style="background:var(--navy)"></i>Optimista</span></div>' +
+        '</div><div class="leyenda"><span><i class="dot" style="background:#d9c49a"></i>' + T('Conservador', 'Conservative') + '</span><span><i class="dot" style="background:var(--navy)"></i>' + T('Optimista', 'Optimistic') + '</span></div>' +
         '<div class="kpis">' + pv.proy.map(p => '<div class="kpi' + (p.base ? ' base' : '') + '"><div class="k">' + esc(p.k) + '</div><div class="v">' + p.v + '</div><div class="d">' + esc(p.d) + '</div></div>').join('') + '</div></div>';
     }
     return h;
@@ -452,20 +545,20 @@
     if (!L || !c) return '';
     const hoy = new Date();
     const folio = p.prefijoFolio + L.lote.replace('LT', '');
-    const fechaH = C.fechaCorta(hoy);
-    const vence = C.fechaCorta(venceEl());
+    const fechaH = fechaCortaL(hoy);
+    const vence = fechaCortaL(venceEl());
     const sup = cfg.superficies[L.tipo] || {};
     const m2 = v => v ? (+v).toFixed(2) + ' m²' : '—';
     const vacio = v => esc(v && v.trim() ? v.trim() : '—');
-    const leg = legales();
+    const leg = legalesL();
     const kv = pares => '<div class="hj-kv">' + pares.map(([k, v]) => '<span>' + k + '</span><span>' + v + '</span>').join('') + '</div>';
     const ubic = p.prefijoUbicacion + String(L.num).padStart(3, '0');
 
     // KPI de mensualidad principal
-    const mensK = c.m2 > 0 ? [c.flex ? 'Mensualidad' : 'Mensualidad 2º tramo', C.mx(c.mens2), c.m2 + ' meses · ' + c.p2 + '%'] : c.m1 > 0 ? ['Mensualidad enganche', C.mx(c.mens1), c.m1 + ' meses'] : ['Apartado', C.mx(c.ap), 'un pago'];
+    const mensK = c.m2 > 0 ? [c.flex ? T('Mensualidad', 'Monthly payment') : T('Mensualidad 2º tramo', 'Monthly payment, 2nd portion'), M(c.mens2), c.m2 + T(' meses · ', ' months · ') + c.p2 + '%'] : c.m1 > 0 ? [T('Mensualidad enganche', 'Down payment monthly'), M(c.mens1), c.m1 + T(' meses', ' months')] : [T('Apartado', 'Reservation'), M(c.ap), T('un pago', 'single payment')];
 
     // Barra de proporciones
-    const partes = [['Enganche', c.pri, '#b8923f'], [c.flex ? 'Mensualidades' : '2º enganche', c.seg, '#2e6d8e'], [c.flex ? 'Contra entrega' : 'Escritura', c.esc, '#14304d']].filter(x => x[1] > 0.005);
+    const partes = [[T('Enganche', 'Down payment'), c.pri, '#b8923f'], [c.flex ? T('Mensualidades', 'Monthly payments') : T('2º enganche', '2nd down payment'), c.seg, '#2e6d8e'], [c.flex ? T('Contra entrega', 'On delivery') : T('Escritura', 'At closing'), c.esc, '#14304d']].filter(x => x[1] > 0.005);
     const barra = '<div class="hj-barra">' + partes.map(([, v, col]) => '<i style="width:' + (v / c.F * 100).toFixed(2) + '%;background:' + col + '"></i>').join('') + '</div>' +
       '<div class="hj-ley">' + partes.map(([t, v, col]) => '<span><i style="background:' + col + '"></i>' + t + ' ' + (v / c.F * 100).toFixed(1) + '%</span>').join('') + '</div>';
 
@@ -473,23 +566,23 @@
     const filas = [];
     const r = (k, d, v, cls) => filas.push('<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + k + '</td><td>' + (d || '') + '</td><td>' + v + '</td></tr>');
     const grupo = t => filas.push('<tr class="grupo"><td colspan="3">' + t + '</td></tr>');
-    r('Precio de venta', c.flex && S.aj.precio != null ? 'Precio personalizado' : 'Lista vigente', C.mxf(c.P));
-    if (c.D > 0) { r('Descuento aplicado', c.desc + '%', '−' + C.mxf(c.D)); }
-    r('Precio final', 'Base de cálculo', C.mxf(c.F), 'fuerte');
-    grupo('Enganche ' + c.p1 + '% · reserva de precio y ubicación');
-    r('Enganche ' + c.p1 + '%', '', C.mxf(c.pri));
-    r(lblAp(c) + ' · ' + pctF(c.ap, c), '', C.mxf(c.ap));
-    r('Remanente del enganche · ' + pctF(c.resto, c), c.m1 > 0 ? 'Plazo complemento: ' + c.m1 + ' meses' : 'N/A', C.mxf(c.resto));
-    if (c.m1 > 0) r('Mensualidad', c.m1 + ' pagos', C.mxf(c.mens1), 'mens');
+    r(T('Precio de venta', 'Sale price'), c.flex && S.aj.precio != null ? T('Precio personalizado', 'Custom price') : T('Lista vigente', 'Current price list'), Mf(c.P));
+    if (c.D > 0) { r(T('Descuento aplicado', 'Discount applied'), c.desc + '%', '−' + Mf(c.D)); }
+    r(T('Precio final', 'Final price'), T('Base de cálculo', 'Calculation base'), Mf(c.F), 'fuerte');
+    grupo(T('Enganche ', 'Down payment ') + c.p1 + T('% · reserva de precio y ubicación', '% · price and location reserved'));
+    r(T('Enganche ', 'Down payment ') + c.p1 + '%', '', Mf(c.pri));
+    r(lblApL(c) + ' · ' + pctF(c.ap, c), '', Mf(c.ap));
+    r(T('Remanente del enganche · ', 'Remaining down payment · ') + pctF(c.resto, c), c.m1 > 0 ? T('Plazo complemento: ', 'Completion term: ') + c.m1 + T(' meses', ' months') : 'N/A', Mf(c.resto));
+    if (c.m1 > 0) r(T('Mensualidad', 'Monthly payment'), c.m1 + T(' pagos', ' payments'), Mf(c.mens1), 'mens');
     if (c.seg > 0) {
-      grupo(c.flex ? 'Mensualidades fijas · ' + c.p2 + '% del precio final' : 'Segundo complemento ' + c.p2 + '% · total al ' + c.pt + '% de enganche');
-      r(c.flex ? 'Total mensualidades' : 'Segundo complemento', 'Plazo: ' + c.m2 + ' meses', C.mxf(c.seg));
-      r('Mensualidad', c.m2 + ' pagos', C.mxf(c.mens2), 'mens');
+      grupo(c.flex ? T('Mensualidades fijas · ', 'Fixed monthly payments · ') + c.p2 + T('% del precio final', '% of final price') : T('Segundo complemento ', 'Second portion ') + c.p2 + T('% · total al ', '% · total down payment ') + c.pt + '%');
+      r(c.flex ? T('Total mensualidades', 'Total monthly payments') : T('Segundo complemento', 'Second portion'), T('Plazo: ', 'Term: ') + c.m2 + T(' meses', ' months'), Mf(c.seg));
+      r(T('Mensualidad', 'Monthly payment'), c.m2 + T(' pagos', ' payments'), Mf(c.mens2), 'mens');
     }
-    r(c.flex ? 'Saldo contra entrega' : 'Saldo a financiar a escritura', c.pe + '%', C.mxf(c.esc), 'final');
+    r(c.flex ? T('Saldo contra entrega', 'Balance on delivery') : T('Saldo a financiar a escritura', 'Balance to finance at closing'), c.pe + '%', Mf(c.esc), 'final');
 
-    const reqs = '<div class="hj-req">' + cfg.requisitos.entrega.map(t => '<div><i></i>' + esc(t) + '</div>').join('') +
-      '<div class="sub">Se firman después</div>' + cfg.requisitos.firma.map(t => '<div class="firma"><i></i>' + esc(t) + '</div>').join('') + '</div>';
+    const reqs = '<div class="hj-req">' + cfg.requisitos.entrega.map(t => '<div><i></i>' + esc(reqL(t)) + '</div>').join('') +
+      '<div class="sub">' + T('Se firman después', 'Signed later') + '</div>' + cfg.requisitos.firma.map(t => '<div class="firma"><i></i>' + esc(reqL(t)) + '</div>').join('') + '</div>';
 
     const tw = 150, th = 92;
     const pt = S.pinesPlano.pts.find(q => q[0] === L.num);
@@ -500,69 +593,70 @@
     const h1 = '<div class="hoja" data-hoja="1"><div>' +
       '<div class="hj-hero"><img src="' + IMG.portada + '" alt=""><div class="vel"></div>' +
         '<div class="izq"><img class="logo" src="' + IMG.logoB + '" alt="' + esc(p.nombre) + '"></div>' +
-        '<div class="der"><div class="t">Cotización</div><dl><dt>Folio</dt><dd>' + esc(folio) + '</dd><dt>Fecha</dt><dd>' + fechaH + '</dd><dt>Válida hasta</dt><dd>' + vence + '</dd></dl></div></div>' +
+        '<div class="der"><div class="t">' + T('Cotización', 'Quote') + '</div><dl><dt>' + T('Folio', 'Quote no.') + '</dt><dd>' + esc(folio) + '</dd><dt>' + T('Fecha', 'Date') + '</dt><dd>' + fechaH + '</dd><dt>' + T('Válida hasta', 'Valid through') + '</dt><dd>' + vence + '</dd></dl></div></div>' +
       '<div class="hj-pad">' +
         '<div class="hj-kpis">' +
-          '<div class="hj-kpi"><div class="k">Casa</div><div class="v">' + esc(ubic) + '</div><div class="s">' + tipoTxt(tipoCotizacion()) + '</div></div>' +
-          '<div class="hj-kpi"><div class="k">Entrega estimada</div><div class="v">' + esc(entregaTxt(L)) + '</div><div class="s">' + esc(p.cluster) + '</div></div>' +
-          '<div class="hj-kpi dest"><div class="k">Precio final</div><div class="v">' + C.mxf(c.F) + '</div><div class="s">' + (c.D > 0 ? 'Incluye ' + c.desc + '% de descuento' : esc(e.nombre)) + '</div></div>' +
+          '<div class="hj-kpi"><div class="k">' + T('Casa', 'Home') + '</div><div class="v">' + esc(ubic) + '</div><div class="s">' + tipoTxtL(tipoCotizacion()) + '</div></div>' +
+          '<div class="hj-kpi"><div class="k">' + T('Entrega estimada', 'Estimated delivery') + '</div><div class="v">' + esc(entregaTxtL(L)) + '</div><div class="s">' + esc(en() ? p.cluster.replace('Clúster', 'Cluster') : p.cluster) + '</div></div>' +
+          '<div class="hj-kpi dest"><div class="k">' + T('Precio final', 'Final price') + '</div><div class="v">' + Mf(c.F) + '</div><div class="s">' + (c.D > 0 ? T('Incluye ', 'Includes ') + c.desc + T('% de descuento', '% discount') : esc(esqNombreL(e))) + '</div></div>' +
           '<div class="hj-kpi"><div class="k">' + mensK[0] + '</div><div class="v">' + mensK[1] + '</div><div class="s">' + mensK[2] + '</div></div>' +
         '</div>' +
         '<div class="hj-2 hj-sec">' +
-          '<div><div class="hj-tit">Prospecto</div>' + kv([['Nombre', '<b>' + vacio(S.cliente) + '</b>'], ['Teléfono', vacio(S.telefono)], ['Correo', vacio(S.correo)], ['Asesor', vacio(S.asesor)]]) + '</div>' +
-          '<div><div class="hj-tit">Propiedad</div>' + kv([['Lote / ubicación', '<b>' + esc(ubic) + '</b> · ' + tipoTxt(tipoCotizacion())], ['Terreno', L.m2.toFixed(2) + ' m²'], ['Construcción', m2(sup.construccion)], ['Roof garden', m2(sup.roof)], ['Superficie disfrutable', m2(sup.disfrutable)]]) + '</div>' +
+          '<div><div class="hj-tit">' + T('Prospecto', 'Prospect') + '</div>' + kv([[T('Nombre', 'Name'), '<b>' + vacio(S.cliente) + '</b>'], [T('Teléfono', 'Phone'), vacio(S.telefono)], [T('Correo', 'Email'), vacio(S.correo)], [T('Asesor', 'Sales advisor'), vacio(S.asesor)]]) + '</div>' +
+          '<div><div class="hj-tit">' + T('Propiedad', 'Property') + '</div>' + kv([[T('Lote / ubicación', 'Lot / location'), '<b>' + esc(ubic) + '</b> · ' + tipoTxtL(tipoCotizacion())], [T('Terreno', 'Lot size'), L.m2.toFixed(2) + ' m²'], [T('Construcción', 'Construction'), m2(sup.construccion)], ['Roof garden', m2(sup.roof)], [T('Superficie disfrutable', 'Usable area'), m2(sup.disfrutable)]]) + '</div>' +
         '</div>' +
         '<div class="hj-2 hj-sec" style="grid-template-columns:1.45fr 1fr">' +
-          '<div><div class="hj-tit">Propuesta económica · ' + esc(e.nombre) + '</div>' + barra + '<table class="hj-plan"><tbody>' + filas.join('') + '</tbody></table></div>' +
-          '<div class="hj-col"><div class="hj-tit">Requisitos · persona física</div>' + reqs + '</div>' +
+          '<div><div class="hj-tit">' + T('Propuesta económica · ', 'Payment proposal · ') + esc(esqNombreL(e)) + '</div>' + barra + '<table class="hj-plan"><tbody>' + filas.join('') + '</tbody></table>' + (usd() ? '<div style="margin-top:6px;font-size:9px;color:var(--muted)">' + notaUsd() + '</div>' : '') + '</div>' +
+          '<div class="hj-col"><div class="hj-tit">' + T('Requisitos · persona física', 'Requirements · individual buyer') + '</div>' + reqs + '</div>' +
         '</div>' +
-        '<div class="hj-sec"><div class="hj-tit">Observaciones</div><p class="hj-obs">' + esc(S.obs) + '</p></div>' +
+        '<div class="hj-sec"><div class="hj-tit">' + T('Observaciones', 'Notes') + '</div><p class="hj-obs">' + esc(en() && S.obs === (cfg.observaciones || '') ? OBS_EN : S.obs) + '</p></div>' +
       '</div></div><div>' +
       '<div class="hj-pad"><div class="hj-firmas">' +
-        '<div class="hj-firma"><div class="n">' + esc(cfg.gerenteComercial) + '</div><div class="r">Gerente Comercial</div></div>' +
+        '<div class="hj-firma"><div class="n">' + esc(cfg.gerenteComercial) + '</div><div class="r">' + T('Gerente Comercial', 'Commercial Manager') + '</div></div>' +
         '<div class="hj-topo"><div class="marco" style="aspect-ratio:' + (tw / th).toFixed(4) + '">' +
           '<img src="' + IMG.color + '" alt="" style="left:' + pct(-tx, tw) + ';top:' + pct(-ty, th) + ';width:' + pct(W, tw) + '">' +
           '<span class="aro" style="left:' + pinL + ';top:' + pinT + '"></span><span class="nro" style="left:' + pinL + ';top:' + pinT + '">' + L.num + '</span></div>' +
-          '<div class="pie-l">Lote ' + L.num + ' · ' + tipoTxt(tipoCotizacion()) + ' · ' + L.m2.toFixed(2) + ' m²</div></div>' +
-        '<div class="hj-firma"><div class="n">' + esc(S.cliente.trim()) + '</div><div class="r">Prospecto</div></div>' +
+          '<div class="pie-l">' + T('Lote ', 'Lot ') + L.num + ' · ' + tipoTxtL(tipoCotizacion()) + ' · ' + L.m2.toFixed(2) + ' m²</div></div>' +
+        '<div class="hj-firma"><div class="n">' + esc(S.cliente.trim()) + '</div><div class="r">' + T('Prospecto', 'Prospect') + '</div></div>' +
       '</div></div>' +
       '<div class="hj-pie"><div class="lema">' + esc(p.nombre + ' · ' + p.lema) + '</div><div class="leg">' +
-        (leg.length ? '<span class="vend">' + esc(leg.join('. ')) + '.</span><br>' : '') + esc(texto('legalHoja1')) + ' Vigencia ' + dias() + ' días naturales.</div></div>' +
+        (leg.length ? '<span class="vend">' + esc(leg.join('. ')) + '.</span><br>' : '') + esc(legalL('legalHoja1')) + (en() ? ' Valid for ' + dias() + ' calendar days.' : ' Vigencia ' + dias() + ' días naturales.') + (usd() ? '<br>' + notaUsd() : '') + '</div></div>' +
       '</div></div>';
 
     const cal = C.calendario(c, S.inicio, S.entrega).map((x, i) => Object.assign({ i }, x));
     const mitad = Math.ceil(cal.length / 2);
-    const col = list => '<div class="g"><span class="th">#</span><span class="th">Fecha</span><span class="th">Concepto</span><span class="th r">Pago</span>' +
+    const col = list => '<div class="g"><span class="th">#</span><span class="th">' + T('Fecha', 'Date') + '</span><span class="th">' + T('Concepto', 'Item') + '</span><span class="th r">' + T('Pago', 'Payment') + '</span>' +
       list.map(x => {
         const b = x.i === 0 || x.i === cal.length - 1 ? ' b' : '';
-        return '<span class="i" data-fila>' + String(x.i + 1).padStart(2, '0') + '</span><span data-fila>' + C.fecha(x.d) + '</span><span class="' + b + '" data-fila>' + esc(x.k) + '</span><span class="r' + b + '" data-fila>' + C.mx(x.v) + '</span>';
+        return '<span class="i" data-fila>' + String(x.i + 1).padStart(2, '0') + '</span><span data-fila>' + fechaL(x.d) + '</span><span class="' + b + '" data-fila>' + esc(conceptoL(x.k)) + '</span><span class="r' + b + '" data-fila>' + M(x.v) + '</span>';
       }).join('') + '</div>';
+    const na = T('No aplica', 'N/A');
     const tot = [
-      ['Pago inicial enganche', C.mxf(c.ap)],
-      [c.m1 + ' mens. enganche', c.m1 ? C.mxf(c.mens1) : 'No aplica'],
-      c.flex ? (c.m2 > 0 ? [c.m2 + ' mensualidades fijas', C.mxf(c.mens2)] : ['Mensualidades fijas', 'No aplica'])
-        : (c.m2 > 0 ? [c.m2 + ' mens. segundo tramo', C.mxf(c.mens2)] : ['Segundo complemento', 'No aplica']),
-      [c.flex ? 'Contra entrega' : 'A escrituración', C.mxf(c.esc)]
+      [T('Pago inicial enganche', 'Initial down payment'), Mf(c.ap)],
+      [c.m1 + T(' mens. enganche', ' down payment monthly'), c.m1 ? Mf(c.mens1) : na],
+      c.flex ? (c.m2 > 0 ? [c.m2 + T(' mensualidades fijas', ' fixed monthly payments'), Mf(c.mens2)] : [T('Mensualidades fijas', 'Fixed monthly payments'), na])
+        : (c.m2 > 0 ? [c.m2 + T(' mens. segundo tramo', ' monthly, 2nd portion'), Mf(c.mens2)] : [T('Segundo complemento', 'Second portion'), na]),
+      [c.flex ? T('Contra entrega', 'On delivery') : T('A escrituración', 'At closing'), Mf(c.esc)]
     ];
     const destacado = c.m2 > 0 ? 2 : 3;
     let plus = '';
     if (cfg.plusvalia.mostrar !== false) {
       const pv = datosPlusvalia();
-      plus = '<div class="hj-sec"><div class="hj-tit">Valor de la propiedad</div>' +
+      plus = '<div class="hj-sec"><div class="hj-tit">' + T('Valor de la propiedad', 'Property value') + '</div>' +
         '<div style="margin:-4px 0 8px;font-size:9px;color:var(--muted)">' + esc(pv.leyenda) + '</div>' +
         '<div class="hj-graf" data-crece>' + pv.barras.map(b =>
           '<div class="col"><span class="et">' + b.et + '</span><div class="area"><div class="par" style="height:' + b.h + '"><i style="background:#d9c49a;height:' + b.hc + '"></i><i style="background:#14304d;height:100%"></i></div></div><span class="a">' + b.anio + '</span></div>').join('') + '</div>' +
-        '<div class="hj-ley" style="margin-top:6px"><span><i style="background:#d9c49a"></i>Conservador</span><span><i style="background:#14304d"></i>Optimista</span></div>' +
+        '<div class="hj-ley" style="margin-top:6px"><span><i style="background:#d9c49a"></i>' + T('Conservador', 'Conservative') + '</span><span><i style="background:#14304d"></i>' + T('Optimista', 'Optimistic') + '</span></div>' +
         '<div class="hj-tot">' + pv.proy.map(q => '<div><div class="k">' + esc(q.k) + '</div><div class="v">' + q.v + '</div><div class="d"' + (q.base ? ' style="color:var(--muted)"' : '') + '>' + esc(q.d) + '</div></div>').join('') + '</div></div>';
     }
     const h2 = '<div class="hoja" data-hoja="2">' +
       '<div class="hj-cab2"><img class="logo" src="' + IMG.logoA + '" alt="' + esc(p.nombre) + '">' +
-        '<div class="der"><div>Folio <b>' + esc(folio) + '</b> · ' + fechaH + ' · válida hasta ' + vence + '</div><div>' + vacio(S.cliente) + ' · ' + esc(ubic) + ' · ' + esc(e.nombre) + '</div></div></div>' +
-      '<div class="hj-pad"><div class="hj-sec"><div class="hj-tit">Calendario de pagos</div>' +
+        '<div class="der"><div>' + T('Folio', 'Quote no.') + ' <b>' + esc(folio) + '</b> · ' + fechaH + T(' · válida hasta ', ' · valid through ') + vence + '</div><div>' + vacio(S.cliente) + ' · ' + esc(ubic) + ' · ' + esc(esqNombreL(e)) + '</div></div></div>' +
+      '<div class="hj-pad"><div class="hj-sec"><div class="hj-tit">' + T('Calendario de pagos', 'Payment schedule') + '</div>' +
         '<div class="hj-cal">' + col(cal.slice(0, mitad)) + col(cal.slice(mitad)) + '</div>' +
         '<div class="hj-tot">' + tot.map((t, i) => '<div' + (i === destacado ? ' class="dest"' : '') + '><div class="k">' + esc(t[0]) + '</div><div class="v">' + t[1] + '</div></div>').join('') + '</div></div>' +
         plus + '</div>' +
-      '<div class="hj-pie2">' + (leg.length ? '<div class="vend">' + esc(leg.join('. ')) + '.</div>' : '') + esc(texto('legalHoja2')) + '</div>' +
+      '<div class="hj-pie2">' + (leg.length ? '<div class="vend">' + esc(leg.join('. ')) + '.</div>' : '') + esc(legalL('legalHoja2')) + (usd() ? '<br>' + notaUsd() : '') + '</div>' +
       '</div>';
     return h1 + h2;
   }
@@ -774,6 +868,9 @@
       case 'mens': S.aj.mens = Math.max(0, n || 0); break;
       case 'pctMens': S.aj.pctMens = n == null ? 0 : Math.max(0, Math.min(100, n)); break;
       case 'inicio': if (/^\d{4}-\d{2}-\d{2}$/.test(t)) S.inicio = t; break;
+      case 'moneda': S.moneda = t === 'USD' ? 'USD' : 'MXN'; render(); return;
+      case 'idioma': S.idioma = t === 'en' ? 'en' : 'es'; render(); return;
+      case 'tc': if (n != null && n > 0) S.tc = n; break;
       case 'entrega': S.entrega = /^\d{4}-\d{2}$/.test(t) ? t : ''; if (S.paso === 3) $('vista').innerHTML = vistaCotizacion(); renderAside(); return;
       case 'vigencia':
         if (n != null && n >= 1) {
@@ -791,7 +888,7 @@
   });
   document.addEventListener('change', ev => {
     const id = ev.target.dataset && ev.target.dataset.campo;
-    if (id && ['desc', 'precio', 'recamaras', 'ap', 'eng', 'm1', 'm2', 'inicio', 'pct1', 'mens', 'pctMens', 'vigencia'].includes(id)) render();
+    if (id && ['desc', 'precio', 'recamaras', 'ap', 'eng', 'm1', 'm2', 'inicio', 'pct1', 'mens', 'pctMens', 'vigencia', 'tc'].includes(id)) render();
   });
 
   window.addEventListener('beforeprint', () => {
