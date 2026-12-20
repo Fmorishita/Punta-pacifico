@@ -65,8 +65,10 @@
     return 'US$' + Math.round(u);
   };
   const notaUsd = () => !usd() ? '' : en()
-    ? 'USD converted at MXN ' + tc() + ' per US$1; contract prices are in MXN. Payments will be calculated at the exchange rate in effect on the day of each transaction; amounts shown are for reference at today\'s exchange rate.'
-    : 'Montos convertidos a USD al tipo de cambio de MXN ' + tc() + ' por US$1; los precios de contrato son en MXN. Los pagos se calcularán al tipo de cambio vigente el día de cada operación; los montos mostrados son de referencia al tipo de cambio de hoy.';
+    ? 'IMPORTANT: This quotation in USD is for reference only, converted at today\'s exchange rate (MXN ' + tc() + ' per US$1). The contract price is in Mexican pesos (MXN), and each payment will be calculated at the FIX exchange rate published by Banco de México (Banxico) in effect on the day the payment is made; if no rate is published that day, the most recently published FIX will apply.'
+    : 'IMPORTANTE: Esta cotización en USD es solo de referencia, convertida al tipo de cambio de hoy (MXN ' + tc() + ' por US$1). El precio del contrato es en pesos mexicanos (MXN) y cada pago se calculará al tipo de cambio FIX publicado por el Banco de México (Banxico) vigente el día en que se realice el pago; si ese día no hay publicación, se tomará el último FIX publicado.';
+  const notaUsdHtml = () => usd() ? '<div style="margin-top:8px;padding:7px 9px;background:#f3e8d2;border-left:3px solid #a97e43;border-radius:4px;font-size:9.5px;line-height:1.45;font-weight:700;color:#6d4f1d">' + notaUsd() + '</div>' : '';
+  const notaUsdPie = () => usd() ? '<br><span style="font-weight:700;color:#6d4f1d">' + notaUsd() + '</span>' : '';
   // Superficies: en inglés se muestran en square feet (1 m² = 10.7639 sq ft).
   const supTxt = v => !v ? '—' : en() ? (Math.round(+v * 10.7639 * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' sq ft' : (+v).toFixed(2) + ' m²';
   const MESES_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -610,7 +612,7 @@
           '<div><div class="hj-tit">' + T('Propiedad', 'Property') + '</div>' + kv([[T('Lote / ubicación', 'Lot / location'), '<b>' + esc(ubic) + '</b> · ' + tipoTxtL(tipoCotizacion())], [T('Terreno', 'Lot size'), supTxt(L.m2)], [T('Construcción', 'Construction'), m2(sup.construccion)], ['Roof garden', m2(sup.roof)], [T('Superficie disfrutable', 'Usable area'), m2(sup.disfrutable)]]) + '</div>' +
         '</div>' +
         '<div class="hj-2 hj-sec" style="grid-template-columns:1.45fr 1fr">' +
-          '<div><div class="hj-tit">' + T('Propuesta económica · ', 'Payment proposal · ') + esc(esqNombreL(e)) + '</div>' + barra + '<table class="hj-plan"><tbody>' + filas.join('') + '</tbody></table>' + (usd() ? '<div style="margin-top:6px;font-size:9px;color:var(--muted)">' + notaUsd() + '</div>' : '') + '</div>' +
+          '<div><div class="hj-tit">' + T('Propuesta económica · ', 'Payment proposal · ') + esc(esqNombreL(e)) + '</div>' + barra + '<table class="hj-plan"><tbody>' + filas.join('') + '</tbody></table>' + notaUsdHtml() + '</div>' +
           '<div class="hj-col"><div class="hj-tit">' + T('Requisitos · persona física', 'Requirements · individual buyer') + '</div>' + reqs + '</div>' +
         '</div>' +
         '<div class="hj-sec"><div class="hj-tit">' + T('Observaciones', 'Notes') + '</div><p class="hj-obs">' + esc(en() && S.obs === (cfg.observaciones || '') ? OBS_EN : S.obs) + '</p></div>' +
@@ -624,7 +626,7 @@
         '<div class="hj-firma"><div class="n">' + esc(S.cliente.trim()) + '</div><div class="r">' + T('Prospecto', 'Prospect') + '</div></div>' +
       '</div></div>' +
       '<div class="hj-pie"><div class="lema">' + esc(p.nombre + ' · ' + p.lema) + '</div><div class="leg">' +
-        (leg.length ? '<span class="vend">' + esc(leg.join('. ')) + '.</span><br>' : '') + esc(legalL('legalHoja1')) + (en() ? ' Valid for ' + dias() + ' calendar days.' : ' Vigencia ' + dias() + ' días naturales.') + (usd() ? '<br>' + notaUsd() : '') + '</div></div>' +
+        (leg.length ? '<span class="vend">' + esc(leg.join('. ')) + '.</span><br>' : '') + esc(legalL('legalHoja1')) + (en() ? ' Valid for ' + dias() + ' calendar days.' : ' Vigencia ' + dias() + ' días naturales.') + notaUsdPie() + '</div></div>' +
       '</div></div>';
 
     const cal = C.calendario(c, S.inicio, S.entrega).map((x, i) => Object.assign({ i }, x));
@@ -660,7 +662,7 @@
         '<div class="hj-cal">' + col(cal.slice(0, mitad)) + col(cal.slice(mitad)) + '</div>' +
         '<div class="hj-tot">' + tot.map((t, i) => '<div' + (i === destacado ? ' class="dest"' : '') + '><div class="k">' + esc(t[0]) + '</div><div class="v">' + t[1] + '</div></div>').join('') + '</div></div>' +
         plus + '</div>' +
-      '<div class="hj-pie2">' + (leg.length ? '<div class="vend">' + esc(leg.join('. ')) + '.</div>' : '') + esc(legalL('legalHoja2')) + (usd() ? '<br>' + notaUsd() : '') + '</div>' +
+      '<div class="hj-pie2">' + (leg.length ? '<div class="vend">' + esc(leg.join('. ')) + '.</div>' : '') + esc(legalL('legalHoja2')) + notaUsdPie() + '</div>' +
       '</div>';
     return h1 + h2;
   }
