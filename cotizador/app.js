@@ -68,7 +68,7 @@
     ? 'IMPORTANT: This quotation in USD is for reference only, converted at today\'s exchange rate (MXN ' + tc() + ' per US$1). The contract price is in Mexican pesos (MXN), and each payment will be calculated at the FIX exchange rate published by Banco de México (Banxico) in effect on the day the payment is made; if no rate is published that day, the most recently published FIX will apply.'
     : 'IMPORTANTE: Esta cotización en USD es solo de referencia, convertida al tipo de cambio de hoy (MXN ' + tc() + ' por US$1). El precio del contrato es en pesos mexicanos (MXN) y cada pago se calculará al tipo de cambio FIX publicado por el Banco de México (Banxico) vigente el día en que se realice el pago; si ese día no hay publicación, se tomará el último FIX publicado.';
   const notaUsdHtml = () => usd() ? '<div style="margin-top:8px;padding:7px 9px;background:#f3e8d2;border-left:3px solid #a97e43;border-radius:4px;font-size:9.5px;line-height:1.45;font-weight:700;color:#6d4f1d">' + notaUsd() + '</div>' : '';
-  const notaUsdPie = () => usd() ? '<br><span style="font-weight:700;color:#6d4f1d">' + notaUsd() + '</span>' : '';
+  const notaUsdPie = () => usd() ? '<br><span style="font-weight:700;color:#a97e43">' + notaUsd() + '</span>' : '';
   // Superficies: en inglés se muestran en square feet (1 m² = 10.7639 sq ft).
   const supTxt = v => !v ? '—' : en() ? (Math.round(+v * 10.7639 * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' sq ft' : (+v).toFixed(2) + ' m²';
   const MESES_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
