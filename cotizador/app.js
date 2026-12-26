@@ -26,7 +26,7 @@
   const AJ0 = () => ({ desc: null, precio: null, recamaras: null, ap: null, m1: null, m2: null, engOn: false, eng: null, pct1: null, mens: null, modo: null, pctMens: null });
   const S = {
     cfg: null, lotes: [], lista: '', pinesPlano: null, pinesRender: null, sesion: null,
-    paso: 1, lote: null, esquema: null, descOn: false, aj: AJ0(), inicio: C.hoyISO(), vigencia: null, entrega: '',
+    paso: 1, lote: null, esquema: null, descOn: false, aj: AJ0(), inicio: C.hoyISO(), vigencia: null, entrega: '', escrituracion: '',
     filtro: 'todos', modo: 'color',
     cliente: '', telefono: '', correo: '', asesor: '', obs: '', pdf: null,
     moneda: 'MXN', tc: 20.0927, idioma: 'es'
@@ -376,7 +376,7 @@
       let t = '<b>Enganche ' + c.p1 + '%:</b> ' + M(c.pri) + ' (primer pago ' + M(c.ap) + (c.m1 ? ' + ' + c.m1 + ' × ' + M(c.mens1) : '') + '). ';
       t += c.m2 > 0 ? '<b>' + c.m2 + ' mensualidades</b> de ' + M(c.mens2) + ' = ' + M(c.seg) + ' (' + c.p2 + '%). ' : 'Sin mensualidades. ';
       t += '<b>Contra entrega:</b> ' + M(c.esc) + ' (' + c.pe + '%).';
-      const cal = C.calendario(c, S.inicio, S.entrega);
+      const cal = C.calendario(c, S.inicio, S.entrega, S.escrituracion);
       const ult = c.m2 > 0 ? cal[cal.length - 2] : null;
       t += '<br><span class="muted">Máximo ' + c.maxN + ' mensualidades' + (ult ? ' · última: ' + C.fecha(ult.d) : '') + '.</span>';
       if (c.excedido) t += ' <b style="color:var(--warn)">Se ajustó al máximo de ' + c.maxN + ' meses.</b>';
@@ -514,6 +514,7 @@
         campo('asesor', 'Asesor', 'text', 'Nombre del asesor') +
         '<div class="field"><label for="pp-vigencia">Vigencia de la cotización</label><div class="inp"><input id="pp-vigencia" data-campo="vigencia" type="number" inputmode="numeric" min="1" max="' + S.cfg.limites.vigenciaMax + '" step="1" value="' + dias() + '"><span class="suf">días</span></div></div>' +
         '<div class="field"><label for="pp-entrega">Entrega estimada (opcional)</label><div class="inp"><input id="pp-entrega" data-campo="entrega" type="month" value="' + esc(S.entrega) + '" placeholder="' + esc(C.anio(S.lote && S.lote.entrega)) + '"></div></div>' +
+        '<div class="field"><label for="pp-escrituracion">Fecha de escrituración (opcional)</label><div class="inp"><input id="pp-escrituracion" data-campo="escrituracion" type="month" value="' + esc(S.escrituracion) + '"></div></div>' +
         '<div class="field"><span class="lbl">Válida hasta</span><div class="inp" style="background:var(--sand)"><input id="pp-vence" readonly tabindex="-1" value="' + esc(C.fechaLarga(venceEl())) + '"></div></div>' +
         htmlMonedaIdioma() +
       '</div>' +
@@ -527,7 +528,7 @@
       '</tbody></table></div>' + (usd() ? '<p class="nota-pie">' + notaUsd() + '</p>' : '') + '</div>';
 
     if (S.cfg.mostrarCalendario !== false) {
-      const cal = C.calendario(c, S.inicio, S.entrega);
+      const cal = C.calendario(c, S.inicio, S.entrega, S.escrituracion);
       h += '<div class="card"><div class="card-top"><h2 class="h2">' + T('Calendario', 'Payment schedule') + '</h2><span class="chip">' + cal.length + T(' pagos', ' payments') + '</span></div>' +
         '<div class="scroll"><table class="tabla"><thead><tr><th>#</th><th>' + T('Fecha', 'Date') + '</th><th>' + T('Concepto', 'Item') + '</th><th class="r">' + T('Pago', 'Payment') + '</th><th class="r">' + T('Acumulado', 'Cumulative') + '</th></tr></thead><tbody>' +
         cal.map((r, i) => '<tr><td class="muted">' + String(i + 1).padStart(2, '0') + '</td><td>' + fechaL(r.d) + '</td><td>' + esc(conceptoL(r.k)) + '</td><td class="r">' + M(r.v) + '</td><td class="r muted">' + M(r.acum) + '</td></tr>').join('') +
@@ -629,7 +630,7 @@
         (leg.length ? '<span class="vend">' + esc(leg.join('. ')) + '.</span><br>' : '') + esc(legalL('legalHoja1')) + (en() ? ' Valid for ' + dias() + ' calendar days.' : ' Vigencia ' + dias() + ' días naturales.') + notaUsdPie() + '</div></div>' +
       '</div></div>';
 
-    const cal = C.calendario(c, S.inicio, S.entrega).map((x, i) => Object.assign({ i }, x));
+    const cal = C.calendario(c, S.inicio, S.entrega, S.escrituracion).map((x, i) => Object.assign({ i }, x));
     const mitad = Math.ceil(cal.length / 2);
     const col = list => '<div class="g"><span class="th">#</span><span class="th">' + T('Fecha', 'Date') + '</span><span class="th">' + T('Concepto', 'Item') + '</span><span class="th r">' + T('Pago', 'Payment') + '</span>' +
       list.map(x => {
@@ -803,7 +804,7 @@
   }
 
   function nueva() {
-    S.lote = null; S.aj = AJ0(); S.descOn = false; S.cliente = ''; S.telefono = ''; S.correo = ''; S.vigencia = null; S.entrega = '';
+    S.lote = null; S.aj = AJ0(); S.descOn = false; S.cliente = ''; S.telefono = ''; S.correo = ''; S.vigencia = null; S.entrega = ''; S.escrituracion = '';
     S.obs = S.cfg.observaciones || ''; S.inicio = C.hoyISO();
     irPaso(1);
   }
@@ -878,6 +879,7 @@
       case 'idioma': S.idioma = t === 'en' ? 'en' : 'es'; render(); return;
       case 'tc': if (n != null && n > 0) S.tc = n; break;
       case 'entrega': S.entrega = /^\d{4}-\d{2}$/.test(t) ? t : ''; if (S.paso === 3) $('vista').innerHTML = vistaCotizacion(); renderAside(); return;
+      case 'escrituracion': S.escrituracion = /^\d{4}-\d{2}$/.test(t) ? t : ''; if (S.paso === 3) $('vista').innerHTML = vistaCotizacion(); renderAside(); return;
       case 'vigencia':
         if (n != null && n >= 1) {
           S.vigencia = Math.min(lim.vigenciaMax || 90, Math.round(n));
